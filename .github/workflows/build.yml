@@ -1,5 +1,5 @@
 # Builds AITool (with the patches committed in this repository) on GitHub's Windows machines.
-#  - Every push: builds and attaches two zips to the run (Actions tab > the run > "Artifacts").
+#  - Every push: builds and attaches two zips and a setup .exe to the run (Actions tab > the run > "Artifacts").
 #  - Pushing a tag that starts with "v" (e.g. v2.0-patched1): also publishes a GitHub Release.
 
 name: Build AITool
@@ -48,26 +48,47 @@ jobs:
           Compress-Archive -Path out\AITool-selfcontained\* -DestinationPath "AITool-$name-selfcontained.zip"
           Get-ChildItem *.zip | Format-Table Name, Length
 
-      - name: Attach the zips to this run
+      - name: Make the installer (src\AITool.Setup, needs patch 35)
+        shell: pwsh
+        run: |
+          $net10 = Select-String -Path src\UI\UI.csproj -Pattern 'net10\.0' -Quiet
+          $tfm = if ($net10) { "net10.0-windows10.0.19041.0" } else { "net8.0-windows10.0.19041.0" }
+          $dir = "src\UI\bin\Release\$tfm"
+          New-Item -ItemType Directory -Path $dir -Force | Out-Null
+          Copy-Item out\AITool\* $dir -Recurse -Force
+          $defs = @()
+          if ($net10) { $defs += "/DNET10" }
+          & src\AITool.Setup\INNO\ISCC.exe @defs src\AITool.Setup\Script.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item src\AITool.Setup\Output\*.exe .
+          Get-ChildItem *.exe | Format-Table Name, Length
+
+      - name: Attach the zips and installer to this run
         uses: actions/upload-artifact@v6
         with:
-          name: AITool-zips
-          path: "*.zip"
+          name: AITool-builds
+          path: |
+            *.zip
+            *.exe
 
       - name: Publish a Release (only for tags starting with v)
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
-          files: "*.zip"
+          files: |
+            *.zip
+            *.exe
           generate_release_notes: true
           body: |
             AITool built from this repository, which is VorlonCD/bi-aidetection plus community fixes.
             The source code for this build is this repository at this tag (GPL v2).
 
-            Which zip?
+            Which download?
+            - AIToolSetup....-patched.exe: an installer. It checks for the free .NET Desktop Runtime and opens the
+              download page if it's missing. It keeps your settings, and installs into the folder AITool last ran from.
             - AITool-...-selfcontained.zip: runs as is (bigger download).
             - AITool-....zip: needs the free .NET Desktop Runtime installed.
 
-            To install: close AITool, back up your AITool folder, then unzip over it.
+            To install from a zip: close AITool, back up your AITool folder, then unzip over it.
             Your settings, cameras and history are not in the zip and are not touched.
             Windows may show "Windows protected your PC": click "More info" > "Run anyway" (the build is not code-signed).

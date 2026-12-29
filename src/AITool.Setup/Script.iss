@@ -13,15 +13,30 @@
 ; Get the App Version from Main Program
 ; This Is Full App Version Major.Minor.Build.Revision
 ; Store First 3 Parts of Version in ShortAppVersion to be used for SBS Assembly Installation Major.Minor.Build
+
+; Which build to pack: the Release build. BUILD.bat (and the GitHub build) add /DNET10 when UI.csproj
+; targets .NET 10, otherwise it's the .NET 8 build.
+#ifdef NET10
+  #define Tfm "net10.0-windows10.0.19041.0"
+  #define DotNetVer "10.0"
+#else
+  #define Tfm "net8.0-windows10.0.19041.0"
+  #define DotNetVer "8.0"
+#endif
+#define BuildDir AddBackslash(SourcePath) + "..\UI\bin\Release\" + Tfm
+#if !FileExists(BuildDir + "\AITool.exe")
+  #error AITool.exe not found in src\UI\bin\Release\ (the .NET version UI.csproj uses). Build AITool in Release first.
+#endif
+
 #dim Version[4]
-#expr ParseVersion("..\UI\bin\Debug\net8.0-windows10.0.19041.0\AITOOL.exe", Version[0], Version[1], Version[2], Version[3])
+#expr ParseVersion(BuildDir + "\AITool.exe", Version[0], Version[1], Version[2], Version[3])
 #define AppVersion Str(Version[0]) + "." + Str(Version[1]) + "." + Str(Version[2]) + "." + Str(Version[3])
 #define ShortAppVersion Str(Version[0]) + "." + Str(Version[1]) + "." + Str(Version[2])
 #define ShorterAppVersion Str(Version[0]) + "." + Str(Version[1])
 [Setup]
 AppName=AITOOL
 AppVerName=AITOOL {#ShorterAppVersion}
-AppPublisher=VorlonCD
+AppPublisher=VorlonCD, with community fixes
 AppVersion={#ShorterAppVersion}
 VersionInfoVersion={#ShortAppVersion}
 DefaultDirName={code:GetInstallationPath}
@@ -31,8 +46,8 @@ UninstallDisplayIcon={app}\AITool.exe
 SetupIconFile=logo.ico
 Compression=lzma2
 SolidCompression=yes
-OutputDir=..\UI\Installer
-OutputBaseFilename=AIToolSetup.{#ShortAppVersion}
+OutputDir=Output
+OutputBaseFilename=AIToolSetup.{#ShortAppVersion}-patched
 PrivilegesRequired=admin
 DirExistsWarning=no
 DisableWelcomePage=yes
@@ -55,7 +70,7 @@ Filename: "{app}\AITOOL.exe"; Flags: nowait postinstall skipifsilent
 
 [Files]
 //Source: "Script.iss"; DestDir: "{app}"
-Source: "..\UI\bin\Debug\net8.0-windows10.0.19041.0\*"; DestDir: "{app}";Flags: recursesubdirs ignoreversion;Excludes: "AIToolSetup*,_Settings"
+Source: "{#BuildDir}\*"; DestDir: "{app}";Flags: recursesubdirs ignoreversion;Excludes: "AIToolSetup*,_Settings"
 [Icons]
 Name: "{group}\AITOOL"; Filename: "{app}\AITOOL.exe" ; Components: full; Tasks: startmenu
 Name: "{userdesktop}\AITOOL"; Filename: "{app}\AITOOL.exe" ; Components: full; Tasks: desktopicon
@@ -135,11 +150,12 @@ function InitializeSetup(): Boolean;
 var
   ErrorCode: Integer;
 begin
-    if not IsDotNetInstalled('Microsoft.NETCore.App 8.0.') then begin
-        MsgBox('AITOOL requires Microsoft .NET 8.0'#13#13
-            'https://dotnet.microsoft.com/en-us/download/dotnet/thank-you/runtime-desktop-8.0.4-windows-x64-installer,'#13
-            '...and then re-run the MyApp setup program.', mbInformation, MB_OK);
-		Exec('explorer', 'https://dotnet.microsoft.com/en-us/download/dotnet/thank-you/runtime-desktop-8.0.4-windows-x64-installer', '', SW_SHOW, ewNoWait, ErrorCode);
+    //AITool is a Windows Forms program, so it needs the .NET Desktop Runtime (which includes the .NET Runtime)
+    if not IsDotNetInstalled('Microsoft.WindowsDesktop.App {#DotNetVer}.') then begin
+        MsgBox('AITOOL needs the Microsoft .NET {#DotNetVer} Desktop Runtime (x64).'#13#13
+            'The download page will open now: under ".NET Desktop Runtime", choose Windows x64.'#13
+            'Install it, then run this setup again.', mbInformation, MB_OK);
+		Exec('explorer', 'https://dotnet.microsoft.com/download/dotnet/{#DotNetVer}', '', SW_SHOW, ewNoWait, ErrorCode);
         result := false;
     end else
         result := true;
