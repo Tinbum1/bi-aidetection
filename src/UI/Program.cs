@@ -31,6 +31,32 @@ namespace AITool
 
             }
 
+            //An AITool started from a DIFFERENT folder (e.g. an old copy) isn't found above, but it can still use the
+            //same settings, History and Telegram bot (through the folder AITool last ran from). Warn about that too.
+            if (!AppSettings.AlreadyRunning)
+            {
+                try
+                {
+                    int me = Environment.ProcessId;
+                    string myName = Path.GetFileNameWithoutExtension(Environment.ProcessPath ?? "AITool");
+                    foreach (Process other in Process.GetProcessesByName(myName))
+                    {
+                        if (other.Id == me)
+                            continue;
+                        //it may be closing by itself (e.g. after a restart)
+                        if (!other.WaitForExit(500))
+                        {
+                            AppSettings.AlreadyRunning = true;
+                            break;
+                        }
+                    }
+                }
+                catch (Exception)
+                {
+                    //can't tell: carry on as before
+                }
+            }
+
             AppSettings.LastShutdownState = Global.GetRegSetting("LastShutdownState", "not set");
             AppSettings.LastLogEntry = Global.GetRegSetting("LastLogEntry", "not set");
 

@@ -36,6 +36,7 @@ namespace AITool
         private ThreadSafe.Boolean DatabaseInitialized = new ThreadSafe.Boolean(false);
 
         private ThreadSafe.Boolean IsHistoryListUpdating = new ThreadSafe.Boolean(false);
+        private volatile bool HistoryReloadPending = false;   //a filter change arrived while the list was updating
         private ThreadSafe.Boolean IsLogListUpdating = new ThreadSafe.Boolean(false);
         private ThreadSafe.Boolean IsStatsUpdating = new ThreadSafe.Boolean(false);
 
@@ -155,8 +156,62 @@ namespace AITool
         }
 
 
+        //---------------- Scripts (installed in the program's Scripts folder, patch 38) ----------------
+        //"Scripts" in the tray icon's menu and in History's right-click menu: each opens in its own PowerShell window.
+        private void AddScriptMenus()
+        {
+            try
+            {
+                foreach (ContextMenuStrip cms in new[] { this.TraycontextMenuStrip, this.contextMenuStripHistory })
+                {
+                    if (cms == null)
+                        continue;
+                    ToolStripMenuItem scripts = new ToolStripMenuItem("Scripts");
+                    scripts.DropDownItems.Add("Size Report (object sizes and Min / Max %)...", null, (o, a) => this.RunScript("AITool-size-limits.ps1"));
+                    scripts.DropDownItems.Add("Alert Confidence (Telegram, MQTT, Pushover minimums)...", null, (o, a) => this.RunScript("AITool-set-alert-confidence.ps1"));
+                    scripts.DropDownItems.Add(new ToolStripSeparator());
+                    scripts.DropDownItems.Add("Open Scripts Folder", null, (o, a) => Global.OpenWithWindows(ScriptsFolder));
+                    //in the tray menu, above Exit
+                    int at = cms == this.TraycontextMenuStrip ? Math.Max(0, cms.Items.Count - 1) : cms.Items.Count;
+                    cms.Items.Insert(at, scripts);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log($"Error: Adding the Scripts menus: {ex.Msg()}");
+            }
+        }
+
+        private static string ScriptsFolder => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Scripts");
+
+        private void RunScript(string fileName)
+        {
+            string path = Path.Combine(ScriptsFolder, fileName);
+            if (!File.Exists(path))
+            {
+                MessageBox.Show(this, $"{fileName} isn't in {ScriptsFolder}.\r\n\r\nIt comes with AITool from version 3.0: reinstall AITool to get it.", "Scripts", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            try
+            {
+                //-NoExit keeps the window open at the end, so the report can still be read
+                ProcessStartInfo psi = new ProcessStartInfo("powershell.exe", $"-NoExit -ExecutionPolicy Bypass -File \"{path}\"")
+                {
+                    UseShellExecute = true,
+                    WorkingDirectory = ScriptsFolder
+                };
+                Process.Start(psi);
+                Log($"Started {fileName}");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, $"Couldn't start {fileName}:\r\n{ex.Message}", "Scripts", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
         private async void Shell_Load(object sender, EventArgs e)
         {
+            this.AddScriptMenus();
             //PlayOOG("D:\\TEMP\\AwACAgEAAxkBAAI7OGGhP0AhP-aBlubv3Vbq4OahTbkAAy4CAAJ59AlFMssC4x5Yy3wiBA.ogg");
 
             //using var synth = new SpeechSynthesizer();
@@ -589,11 +644,11 @@ namespace AITool
                 this.IsHistoryListUpdating = true;
                 try
                 {
-                // run in another thread so gui doesnt freeze
+                // run in another thread so gui doesnt freeze (the list itself is only changed on the window's thread)
                 await Task.Run(() =>
                 {
 
-                    Global_GUI.InvokeIFRequired(this.folv_history, () =>
+                    this.RunOnWindowThread(() =>
                     {
 
                         //Log($"Debug:  Updating list...({AddedHistoryItems.Count} added, {DeletedHistoryItems.Count} deleted)");
@@ -644,7 +699,7 @@ namespace AITool
 
                         //UpdateToolstrip("");
 
-                    });
+                    }, "Updating the History list (new rows)");
 
                 });
                 }
@@ -2348,6 +2403,29 @@ namespace AITool
             }
         }
         //load stored entries in history CSV into history ListView
+        //Runs a change to the window's controls on the window's own thread and waits for it to finish. The form is
+        //used (not the list) because a list whose handle is being re-created can wrongly say it doesn't need Invoke.
+        private void RunOnWindowThread(Action action, string what)
+        {
+            if (IsClosing || this.IsDisposed || !this.IsHandleCreated)
+                return;
+            void Run()
+            {
+                try
+                {
+                    action();
+                }
+                catch (Exception ex)
+                {
+                    Log($"Error: {what}: {ex.Msg()}");
+                }
+            }
+            if (this.InvokeRequired)
+                this.Invoke((System.Windows.Forms.MethodInvoker)Run);
+            else
+                Run();
+        }
+
         private async Task LoadHistoryAsync(bool FilterChanged, bool Follow)
         {
 
@@ -2365,6 +2443,8 @@ namespace AITool
 
             if (this.IsHistoryListUpdating)
             {
+                if (FilterChanged)
+                    this.HistoryReloadPending = true;   //done when the current update finishes
                 Log("Trace: ---Exit (already updating)");
                 return;
             }
@@ -2415,9 +2495,15 @@ namespace AITool
                     if (await HistoryDB.HasUpdates() || FilterChanged)
                     {
 
-                        Global_GUI.InvokeIFRequired(this.folv_history, async () =>
+                        //Every change to the list happens on the window's own thread, one step after another (Invoke
+                        //on the form, and no await in the middle). Before, the update was an async lambda: it
+                        //returned at its first await, so the History timer could change the list at the same time,
+                        //and the rest of it could run on a background thread. That corrupted the list (AITool closed
+                        //with "Operations that change non-concurrent collections must have exclusive access"), or
+                        //left the list's selection events switched off, so clicking a row no longer showed its
+                        //picture. An error in here is logged instead of closing AITool.
+                        this.RunOnWindowThread(() =>
                         {
-
                             List<History> histlist = HistoryDB.GetAllValues();
                             //find the last item that is unfiltered:
                             History lasthist = null;
@@ -2429,11 +2515,8 @@ namespace AITool
                                     break;
                                 }
                             }
-                            // run in another thread so gui doesnt freeze
-                            await Task.Run(() =>
-                            {
-                                Global_GUI.UpdateFOLV(this.folv_history, histlist, Follow || AppSettings.Settings.HistoryFollow, UseSelected: true, SelectObject: lasthist, FullRefresh: true);
-                            });
+
+                            Global_GUI.UpdateFOLV(this.folv_history, histlist, Follow || AppSettings.Settings.HistoryFollow, UseSelected: true, SelectObject: lasthist, FullRefresh: true);
 
                             //reset any that snuck in while waiting since we just did a full list update
                             HistoryDB.GetRecentlyAdded();
@@ -2448,17 +2531,15 @@ namespace AITool
                                 {
                                     //filter
                                     this.folv_history.ModelFilter = new BrightIdeasSoftware.ModelFilter((object x) =>
-                                {
-                                    History hist = (History)x;
-                                    return this.checkListFilters(hist);
-                                });
+                                    {
+                                        History hist = (History)x;
+                                        return this.checkListFilters(hist);
+                                    });
                                 }
                                 else
                                 {
                                     this.folv_history.ModelFilter = null;
                                 }
-
-
                             }
 
                             if (Follow && this.folv_history.SelectedObject == null && this.folv_history.GetItemCount() > 0)
@@ -2475,10 +2556,8 @@ namespace AITool
 
                                 if (this.folv_history.SelectedObject != null)
                                     this.folv_history.EnsureModelVisible(this.folv_history.SelectedObject);
-
                             }
-
-                        });
+                        }, "Updating the History list");
                     }
                     else
                     {
@@ -2505,6 +2584,12 @@ namespace AITool
                     cw.Dispose();
                 this.LastListUpdate = DateTime.Now;
                 this.IsHistoryListUpdating = false;
+                //a filter was changed while this update was running: apply it now
+                if (this.HistoryReloadPending && !IsClosing)
+                {
+                    this.HistoryReloadPending = false;
+                    _ = this.LoadHistoryAsync(true, AppSettings.Settings.HistoryFollow);
+                }
                 //Semaphore_List_Updating.Release();
                 //Log("---Exit");
 
