@@ -40,7 +40,7 @@ https://github.com/Tinbum1/bi-aidetection/commits/master
 https://github.com/VorlonCD/bi-aidetection/commits/master
 
 ### Download
-https://github.com/Tinbum1/bi-aidetection/tree/master/src/UI/Installer
+tps://github.com/Tinbum1/bi-aidetection/releases
 
 ### Install guide and discussion
 https://ipcamtalk.com/threads/tool-tutorial-free-ai-person-detection-for-blue-iris.37330/
