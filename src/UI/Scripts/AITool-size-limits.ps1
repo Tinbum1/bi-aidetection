@@ -45,6 +45,17 @@ param(
     [int]$MinDetections = 20
 )
 
+# Asks until one of the letters is typed (e.g. "AON"), and returns it in capitals
+function Ask-Letter([string]$prompt, [string]$letters) {
+    $list = @($letters.ToUpper().ToCharArray() | ForEach-Object { "$_" })
+    $say = if ($list.Count -gt 1) { ($list[0..($list.Count - 2)] -join ", ") + " or " + $list[-1] } else { $list[0] }
+    while ($true) {
+        $a = "$(Read-Host $prompt)".Trim()
+        if ($a.Length -gt 0 -and $list -contains $a.Substring(0, 1).ToUpper()) { return $a.Substring(0, 1).ToUpper() }
+        Write-Host "  Please type $say." -ForegroundColor Yellow
+    }
+}
+
 # Installed with AITool (in its Scripts folder): use that AITool's settings, unless -Settings was given
 if (-not $PSBoundParameters.ContainsKey('Settings') -and $PSScriptRoot) {
     $nextTo = Join-Path (Split-Path $PSScriptRoot -Parent) "_Settings\AITool.Settings.JSON"
@@ -274,13 +285,13 @@ if ($withAdvice.Count -gt 0) {
     # Offer to open the pictures behind the advice, in the normal picture viewer
     if (-not $NoOpen -and $toOpen.Count -gt 0) {
         Write-Host ""
-        $a = Read-Host "Open these pictures to check them? [A]ll / [O]ne by one / [N]o"
+        $a = Ask-Letter "Open these pictures to check them? [A]ll / [O]ne by one / [N]o" "AON"
         foreach ($p in $toOpen) {
-            if ($a -match '^\s*[Oo]') {
-                $q = Read-Host ("  Open [{0}] {1}? [Y]es / [N]o / [Q]uit" -f $p.N, $p.Label)
-                if ($q -match '^\s*[Qq]') { break }
-                if ($q -notmatch '^\s*[Yy]') { continue }
-            } elseif ($a -notmatch '^\s*[Aa]') { break }
+            if ($a -eq "O") {
+                $q = Ask-Letter ("  Open [{0}] {1}? [Y]es / [N]o / [Q]uit" -f $p.N, $p.Label) "YNQ"
+                if ($q -eq "Q") { break }
+                if ($q -ne "Y") { continue }
+            } elseif ($a -ne "A") { break }
             $show = Get-BoxedPicture $p
             try { Start-Process -FilePath $show -ErrorAction Stop }
             catch { Start-Process explorer.exe -ArgumentList "/select,`"$show`"" }   # no picture viewer set: show it in File Explorer
@@ -353,14 +364,14 @@ function Add-FewDetections($list, $few, [string]$what) {
 
 # shows the list, asks All / One by one / No, returns the chosen ones
 function Choose-Changes($list, [string]$what) {
-    $answer = Read-Host "Change them? [A]ll / [O]ne by one / [N]o"
+    $answer = Ask-Letter "Change them? [A]ll / [O]ne by one / [N]o" "AON"
     $picked = @()
-    if ($answer -match '^\s*[Aa]') { $picked = @($list) }
-    elseif ($answer -match '^\s*[Oo]') {
+    if ($answer -eq "A") { $picked = @($list) }
+    elseif ($answer -eq "O") {
         foreach ($c in $list) {
-            $q = Read-Host ("  {0} / {1}: {2} {3}% -> {4}% ({5})? [Y]es / [N]o / [Q]uit" -f $c.Camera, $c.Shown, $what, $c.Now, $c.New, $c.Change)
-            if ($q -match '^\s*[Qq]') { break }
-            if ($q -match '^\s*[Yy]') { $picked += $c }
+            $q = Ask-Letter ("  {0} / {1}: {2} {3}% -> {4}% ({5})? [Y]es / [N]o / [Q]uit" -f $c.Camera, $c.Shown, $what, $c.Now, $c.New, $c.Change) "YNQ"
+            if ($q -eq "Q") { break }
+            if ($q -eq "Y") { $picked += $c }
         }
     }
     return ,$picked
@@ -446,7 +457,7 @@ while ($true) {
     $running = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like "AITool*" }
     if (-not $running) { break }
     Write-Host ""
-    Write-Host "AITool is running. Close it completely (tray icon > Exit, and stop the AITool service" -ForegroundColor Yellow
+    Write-Host "AITool is running. Close it completely (the X on its window, or Exit on its tray icon; and stop the AITool service" -ForegroundColor Yellow
     Write-Host "if you use one), then press Enter. Or type N and press Enter to cancel." -ForegroundColor Yellow
     if ((Read-Host) -match '^\s*[Nn]') { Write-Host "Nothing changed."; exit 0 }
 }

@@ -17,8 +17,9 @@ Each has a HOW-TO next to it. To run one, in PowerShell:
 
     powershell -ExecutionPolicy Bypass -File "C:\AI Tool\Scripts\AITool-size-limits.ps1"
 
-In AITool they're also in the tray icon's menu, and in History's
-right-click menu, under "Scripts".
+In AITool they're also under "Scripts": the button next to "Updates"
+(bottom of the Settings tab), History's right-click menu, and the tray
+icon's menu when AITool is minimised to the tray.
 
 The installer can also put desktop shortcuts to them (tick "Desktop
 shortcuts for the AITool scripts").

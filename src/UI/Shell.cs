@@ -157,7 +157,8 @@ namespace AITool
 
 
         //---------------- Scripts (installed in the program's Scripts folder, patch 38) ----------------
-        //"Scripts" in the tray icon's menu and in History's right-click menu: each opens in its own PowerShell window.
+        //"Scripts" in the tray icon's menu (shown when minimised to the tray), in History's right-click menu, and as a
+        //button next to "Updates": each script opens in its own PowerShell window.
         private void AddScriptMenus()
         {
             try
@@ -167,19 +168,56 @@ namespace AITool
                     if (cms == null)
                         continue;
                     ToolStripMenuItem scripts = new ToolStripMenuItem("Scripts");
-                    scripts.DropDownItems.Add("Size Report (object sizes and Min / Max %)...", null, (o, a) => this.RunScript("AITool-size-limits.ps1"));
-                    scripts.DropDownItems.Add("Alert Confidence (Telegram, MQTT, Pushover minimums)...", null, (o, a) => this.RunScript("AITool-set-alert-confidence.ps1"));
-                    scripts.DropDownItems.Add(new ToolStripSeparator());
-                    scripts.DropDownItems.Add("Open Scripts Folder", null, (o, a) => Global.OpenWithWindows(ScriptsFolder));
+                    scripts.DropDownItems.AddRange(this.ScriptMenuItems());
                     //in the tray menu, above Exit
                     int at = cms == this.TraycontextMenuStrip ? Math.Max(0, cms.Items.Count - 1) : cms.Items.Count;
                     cms.Items.Insert(at, scripts);
+                }
+
+                //and a "Scripts" button next to "Updates" (bottom of the Settings tab)
+                System.Windows.Forms.Button btScripts = new System.Windows.Forms.Button
+                {
+                    Text = "Scripts",
+                    Size = this.bt_CheckUpdates.Size,
+                    Margin = this.bt_CheckUpdates.Margin,
+                    UseVisualStyleBackColor = true
+                };
+                ContextMenuStrip scriptsMenu = new ContextMenuStrip();
+                scriptsMenu.Items.AddRange(this.ScriptMenuItems());
+                btScripts.Click += (o, a) => scriptsMenu.Show(btScripts, new System.Drawing.Point(0, btScripts.Height));
+                this.toolTip1.SetToolTip(btScripts, "Size report and alert confidence scripts");
+                if (this.bt_CheckUpdates.Parent is TableLayoutPanel tlp)
+                {
+                    TableLayoutPanelCellPosition pos = tlp.GetCellPosition(this.bt_CheckUpdates);
+                    tlp.Controls.Remove(this.bt_CheckUpdates);
+                    FlowLayoutPanel pair = new FlowLayoutPanel
+                    {
+                        AutoSize = true,
+                        AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink,
+                        WrapContents = false,
+                        Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom,
+                        Margin = System.Windows.Forms.Padding.Empty
+                    };
+                    pair.Controls.Add(this.bt_CheckUpdates);
+                    pair.Controls.Add(btScripts);
+                    tlp.Controls.Add(pair, pos.Column, pos.Row);
                 }
             }
             catch (Exception ex)
             {
                 Log($"Error: Adding the Scripts menus: {ex.Msg()}");
             }
+        }
+
+        private ToolStripItem[] ScriptMenuItems()
+        {
+            return new ToolStripItem[]
+            {
+                new ToolStripMenuItem("Size Report (object sizes and Min / Max %)...", null, (o, a) => this.RunScript("AITool-size-limits.ps1")),
+                new ToolStripMenuItem("Alert Confidence (Telegram, MQTT, Pushover minimums)...", null, (o, a) => this.RunScript("AITool-set-alert-confidence.ps1")),
+                new ToolStripSeparator(),
+                new ToolStripMenuItem("Open Scripts Folder", null, (o, a) => Global.OpenWithWindows(ScriptsFolder))
+            };
         }
 
         private static string ScriptsFolder => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Scripts");
@@ -211,6 +249,7 @@ namespace AITool
 
         private async void Shell_Load(object sender, EventArgs e)
         {
+            this.StartUIContextGuard();
             this.AddScriptMenus();
             //PlayOOG("D:\\TEMP\\AwACAgEAAxkBAAI7OGGhP0AhP-aBlubv3Vbq4OahTbkAAy4CAAJ59AlFMssC4x5Yy3wiBA.ogg");
 
@@ -2403,6 +2442,40 @@ namespace AITool
             }
         }
         //load stored entries in history CSV into history ListView
+        //The window's thread needs its WindowsFormsSynchronizationContext: it's how code that awaits something gets back
+        //to the window's thread afterwards. If it's lost, that code carries on on a background thread, which corrupted
+        //the History list and crashed Save. This puts it back (checked every half second, and when it matters) and
+        //logs that it happened, to help find what removes it.
+        private System.Windows.Forms.Timer UIContextGuard = null;
+        private int UIContextLostCount = 0;
+
+        private void StartUIContextGuard()
+        {
+            this.EnsureUIContext("start");
+            this.UIContextGuard = new System.Windows.Forms.Timer { Interval = 500 };
+            this.UIContextGuard.Tick += (o, a) => this.EnsureUIContext("check");
+            this.UIContextGuard.Start();
+        }
+
+        private void EnsureUIContext(string when)
+        {
+            try
+            {
+                if (this.InvokeRequired || IsClosing)
+                    return;   //only on the window's own thread
+                if (System.Threading.SynchronizationContext.Current is WindowsFormsSynchronizationContext)
+                    return;
+                System.Threading.SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+                this.UIContextLostCount++;
+                if (this.UIContextLostCount <= 20)
+                    Log($"Warn: The window's synchronization context was missing ({when}, {this.UIContextLostCount}x so far): put back. Last open window: {Form.ActiveForm?.Name ?? "none"}");
+            }
+            catch (Exception ex)
+            {
+                Log($"Error: Checking the window's synchronization context: {ex.Msg()}");
+            }
+        }
+
         //Runs a change to the window's controls on the window's own thread and waits for it to finish. The form is
         //used (not the list) because a list whose handle is being re-created can wrongly say it doesn't need Invoke.
         private void RunOnWindowThread(Action action, string what)
@@ -3494,6 +3567,7 @@ namespace AITool
         //settings save button
         private async void BtnSettingsSave_Click_1(object sender, EventArgs e)
         {
+            this.EnsureUIContext("Save");
             using var Trace = new Trace();  //This c# 8.0 using feature will auto dispose when the function is done.
 
             Global_GUI.InvokeIFRequired(this.BtnSettingsSave, () =>
@@ -3564,15 +3638,19 @@ namespace AITool
 
             await AITOOL.Telegram.TryStartTelegram();
 
-            this.cmbInput.Items.Clear();
-            foreach (string pth in AITOOL.BlueIrisInfo.ClipPaths)
-                this.cmbInput.Items.Add(pth);
+            //(on the window's thread: after the awaits above this can be a background thread, and the Input
+            //folder list can't be filled from there - AITool closed with "Interface not registered")
+            this.RunOnWindowThread(() =>
+            {
+                this.cmbInput.Items.Clear();
+                foreach (string pth in AITOOL.BlueIrisInfo.ClipPaths)
+                    this.cmbInput.Items.Add(pth);
 
+                this.LoadSettingsTab();
 
-            this.LoadSettingsTab();
-
-            if (AITOOL.BlueIrisInfo.Result != BlueIrisResult.Valid && AITOOL.BlueIrisInfo.Result != BlueIrisResult.NotInstalled)
-                MessageBox.Show($"Error: Could not connect to BlueIris server: '{AITOOL.BlueIrisInfo.Result}'.  See log for more detail.", "Error", MessageBoxButtons.OK, icon: MessageBoxIcon.Error);
+                if (AITOOL.BlueIrisInfo.Result != BlueIrisResult.Valid && AITOOL.BlueIrisInfo.Result != BlueIrisResult.NotInstalled)
+                    MessageBox.Show(this, $"Error: Could not connect to BlueIris server: '{AITOOL.BlueIrisInfo.Result}'.  See log for more detail.", "Error", MessageBoxButtons.OK, icon: MessageBoxIcon.Error);
+            }, "Reloading the Settings tab after saving");
 
             Global_GUI.InvokeIFRequired(this.BtnSettingsSave, () =>
             {

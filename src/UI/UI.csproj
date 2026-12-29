@@ -1,8 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
-        <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
-        <!-- WFO1000 (designer serialization) became a build error after .NET 8; ignoring it keeps the .NET 8 behaviour -->
-        <NoWarn>$(NoWarn);WFO1000</NoWarn>
+        <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
         <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
         <ForceDesignerDpiUnaware>true</ForceDesignerDpiUnaware>
         <LangVersion>latest</LangVersion>
