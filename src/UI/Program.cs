@@ -9,6 +9,7 @@ namespace AITool
 {
     static class Program
     {
+
         /// <summary>
         /// Der Haupteinstiegspunkt für die Anwendung.
         /// </summary>
@@ -62,6 +63,13 @@ namespace AITool
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+
+            //Make sure the window's thread has its WindowsFormsSynchronizationContext from the very start, before the
+            //window is created: code that awaits something uses it to get back to the window's thread. AITool was
+            //starting without it, so the History list and Save carried on on background threads (crashes, and
+            //History pictures that stopped updating). Shell also checks for it while running (EnsureUIContext).
+            if (!(System.Threading.SynchronizationContext.Current is WindowsFormsSynchronizationContext))
+                System.Threading.SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
 
             try
             {

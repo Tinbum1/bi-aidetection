@@ -151,6 +151,14 @@ namespace AITool
             HideForm();
 
             Application.DoEvents();
+
+            //That Application.DoEvents() runs before Application.Run. When its short message loop ends, Windows Forms
+            //takes its WindowsFormsSynchronizationContext off this thread again (as if the program were ending) and
+            //puts back a plain one, so everything that awaited something afterwards carried on on a background thread:
+            //History list crashes, History pictures that stopped updating, and a crash after Settings > Save.
+            //Put it back. (EnsureUIContext also checks for this while AITool is running.)
+            if (!(System.Threading.SynchronizationContext.Current is WindowsFormsSynchronizationContext))
+                System.Threading.SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
             Debug.Print("Init tid=" + Thread.CurrentThread.ManagedThreadId);
 
         }
@@ -2466,10 +2474,11 @@ namespace AITool
                     return;   //only on the window's own thread
                 if (System.Threading.SynchronizationContext.Current is WindowsFormsSynchronizationContext)
                     return;
+                string found = System.Threading.SynchronizationContext.Current?.GetType().FullName ?? "none";
                 System.Threading.SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
                 this.UIContextLostCount++;
                 if (this.UIContextLostCount <= 20)
-                    Log($"Warn: The window's synchronization context was missing ({when}, {this.UIContextLostCount}x so far): put back. Last open window: {Form.ActiveForm?.Name ?? "none"}");
+                    Log($"Warn: The window's synchronization context was missing ({when}, {this.UIContextLostCount}x so far, found: {found}): put back. Last open window: {Form.ActiveForm?.Name ?? "none"}");
             }
             catch (Exception ex)
             {
