@@ -1,4 +1,4 @@
-> **Community-fixed build of AITool.** Based on
+> **Updated and patched build of AITool.** Based on
   > [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection),
   > with fixes for: crop errors in Prediction Object Detail, static mask
   > messages, settings saved safely on exit, settings file size (removes
