@@ -250,12 +250,12 @@ namespace AITool
 
         private void linkLabelRelease_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
-            Process.Start("https://github.com/VorlonCD/bi-aidetection/releases");
+            Global.OpenWithWindows("https://github.com/VorlonCD/bi-aidetection/releases");
         }
 
         private void linkLabelBeta_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
-            Process.Start("https://github.com/VorlonCD/bi-aidetection/tree/master/src/UI/Installer");
+            Global.OpenWithWindows("https://github.com/VorlonCD/bi-aidetection/tree/master/src/UI/Installer");
         }
 
         private async void bt_installRelease_Click(object sender, EventArgs e)
@@ -277,7 +277,7 @@ namespace AITool
                 }
 
                 ExploreFile(filename);
-                Process.Start(filename);
+                Global.OpenWithWindows(filename);
 
                 this.DialogResult = DialogResult.OK;
                 this.Close();
@@ -337,7 +337,7 @@ namespace AITool
 
                 }
                 ExploreFile(filename);
-                Process.Start(filename);
+                Global.OpenWithWindows(filename);
                 this.DialogResult = DialogResult.OK;
                 this.Close();
             }
@@ -356,17 +356,17 @@ namespace AITool
 
         private void linkLabelReportIssue_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
-            Process.Start("https://github.com/VorlonCD/bi-aidetection/issues");
+            Global.OpenWithWindows("https://github.com/VorlonCD/bi-aidetection/issues");
         }
 
         private void linkLabelIPCam_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
-            Process.Start("https://ipcamtalk.com/threads/tool-tutorial-free-ai-person-detection-for-blue-iris.37330/");
+            Global.OpenWithWindows("https://ipcamtalk.com/threads/tool-tutorial-free-ai-person-detection-for-blue-iris.37330/");
         }
 
         private void btn_Donate_Click(object sender, EventArgs e)
         {
-            Process.Start("https://github.com/sponsors/VorlonCD");
+            Global.OpenWithWindows("https://github.com/sponsors/VorlonCD");
         }
 
         private void webBrowser1_DocumentCompleted(object sender, WebBrowserDocumentCompletedEventArgs e)

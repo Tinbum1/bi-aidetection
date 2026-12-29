@@ -28,6 +28,13 @@ namespace AITool
         public MovingCalcs PercentSizeStats { get; set; } = new MovingCalcs(50, "RelevantObject.PercentSize", false, "##0.00");
         public MovingCalcs WidthStats { get; set; } = new MovingCalcs(50, "RelevantObject.Width", false);
         public MovingCalcs HeightStats { get; set; } = new MovingCalcs(50, "RelevantObject.Height", false);
+
+        // Only save size statistics that actually contain data. Most objects in each list are never
+        // detected, and saving three empty statistics blocks for every object, in every list, for
+        // every camera made the settings file tens of MB.
+        public bool ShouldSerializePercentSizeStats() => this.PercentSizeStats != null && this.PercentSizeStats.Max > 0;
+        public bool ShouldSerializeWidthStats() => this.WidthStats != null && this.WidthStats.Max > 0;
+        public bool ShouldSerializeHeightStats() => this.HeightStats != null && this.HeightStats.Max > 0;
         public long Hits { get; set; } = 0;
         public DateTime LastHitTime { get; set; } = DateTime.MinValue;
         public DateTime CreatedTime { get; set; } = DateTime.MinValue;
@@ -55,6 +62,13 @@ namespace AITool
 
         }
 
+        //Min/Max repairs made by Update(), picked up by the object list and shown in a window (see LimitRepairs)
+        [JsonIgnore]
+        public string LastRepair { get; set; } = "";
+
+        /// <summary>Repairs of limits that were the wrong way round, waiting to be shown to the user in one window.</summary>
+        public static readonly System.Collections.Concurrent.ConcurrentQueue<string> LimitRepairs = new System.Collections.Concurrent.ConcurrentQueue<string>();
+
         public void Update(double MinLowerThreshold = 0, double MaxUpperThreshold = 0, bool? IgnoreDynamicMask = null, bool? IgnoreImageMask = null)
         {
             //We originally only had IgnoreMask, now we have split into two so we use the original value as the default for the new value
@@ -75,6 +89,20 @@ namespace AITool
 
                 if (IgnoreImageMask.HasValue)
                     this.IgnoreImageMask = IgnoreImageMask.Value;
+
+                //A Max lower than its Min means the object could never trigger. Older versions allowed it to be saved.
+                if (this.Threshold_upper < this.Threshold_lower)
+                {
+                    AITOOL.Log($"Warning: '{this.Name}' confidence Max ({this.Threshold_upper}%) was lower than Min ({this.Threshold_lower}%), so Max has been set to 100%.");
+                    this.LastRepair += $"confidence Max was {this.Threshold_upper}%, lower than Min {this.Threshold_lower}%: Max set to 100%. ";
+                    this.Threshold_upper = 100;
+                }
+                if (this.PredSizeMaxPercentOfImage < this.PredSizeMinPercentOfImage)
+                {
+                    AITOOL.Log($"Warning: '{this.Name}' size Max % ({this.PredSizeMaxPercentOfImage}) was lower than Min % ({this.PredSizeMinPercentOfImage}), so they have been swapped.");
+                    this.LastRepair += $"size Max % was {this.PredSizeMaxPercentOfImage}, lower than Min % {this.PredSizeMinPercentOfImage}: swapped (now {this.PredSizeMaxPercentOfImage} to {this.PredSizeMinPercentOfImage}). ";
+                    (this.PredSizeMinPercentOfImage, this.PredSizeMaxPercentOfImage) = (this.PredSizeMaxPercentOfImage, this.PredSizeMinPercentOfImage);
+                }
             }
 
 
@@ -156,6 +184,7 @@ namespace AITool
             this.TypeName = manager.TypeName;
             this.CameraName = manager.CameraName;
             this.Init(manager.cam);
+            //Copy every entry (day/night pairs included); Update() below removes real duplicates (same name AND times)
             this.ObjectList = this.FromList(manager.ObjectList, true, ExactMatchOnly: true);
             this.Update();
         }
@@ -166,7 +195,7 @@ namespace AITool
             this.Init(cam);
 
             if (!Objects.Trim(", ".ToCharArray()).IsEmpty())
-                this.ObjectList = this.FromString(Objects, true, true);
+                this.ObjectList = this.FromString(Objects, true, false);   //match by name (see above)
             else
                 this.Reset();
 
@@ -233,7 +262,9 @@ namespace AITool
         public void AddDefaults()
         {
             //Add defaults if missing
-            this.ObjectList = this.FromList(this.GetDefaultObjectList(false), false, ExactMatchOnly: true);
+            //Match by name: a default "Person" must not be added next to the user's own "Person" just
+            //because its confidence limits or times differ. That is how lists filled up with duplicates.
+            this.ObjectList = this.FromList(this.GetDefaultObjectList(false), false, ExactMatchOnly: false);
 
         }
         public void Update(bool ResetIfNeeded = true)
@@ -253,12 +284,37 @@ namespace AITool
             //sort ObjectList so that enabled objects are first, then by priority
             this.ObjectList = this.ObjectList.OrderByDescending(ro => ro.Enabled).ToList();
 
+            //Remove duplicate objects: same NAME and same TIME RANGE. The same object may be listed more than
+            //once with different times (e.g. "Person" sunrise-sunset at 62% and "Person" sunset-sunrise at 50%);
+            //GetActiveNow() then uses the one whose time covers now. Entries with the same name AND times can
+            //never be told apart, so only the first is kept (enabled objects sort first, so that's the one in use).
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            List<ClsRelevantObject> unique = new List<ClsRelevantObject>(this.ObjectList.Count);
+            foreach (ClsRelevantObject ro in this.ObjectList)
+            {
+                if (ro == null)
+                    continue;
+                string key = ro.Name.IsEmpty() ? "" : ro.Name.Trim() + "|" + (ro.ActiveTimeRange ?? "").Replace(" ", "");
+                if (ro.Name.IsEmpty() || ro.Name.EqualsIgnoreCase("new object") || seen.Add(key))
+                    unique.Add(ro);
+            }
+            if (unique.Count != this.ObjectList.Count)
+            {
+                AITOOL.Log($"Debug: Removed {this.ObjectList.Count - unique.Count} duplicate objects from '{this.CameraName}\\{this.TypeName}'.");
+                this.ObjectList = unique;
+            }
+
             //make sure no priority is in order and the minimum is not less than the main cameras list
             for (int i = 0; i < this.ObjectList.Count; i++)
             {
                 if (restrict)
                 {
-                    ClsRelevantObject ro = this.Get(this.ObjectList[i].Name, false, out int FoundIDX, UseMainCamList: true);
+                    //Use the main list entry with the same name AND times (day/night pairs), else the first with that name
+                    ClsRelevantObject ro = this.cam.DefaultTriggeringObjects.ObjectList.FirstOrDefault(m => m != null &&
+                                               m.Name.EqualsIgnoreCase(this.ObjectList[i].Name) &&
+                                               string.Equals((m.ActiveTimeRange ?? "").Replace(" ", ""), (this.ObjectList[i].ActiveTimeRange ?? "").Replace(" ", ""), StringComparison.OrdinalIgnoreCase));
+                    if (ro.IsNull())
+                        ro = this.Get(this.ObjectList[i].Name, false, out int FoundIDX, UseMainCamList: true);
                     if (!ro.IsNull())
                         this.ObjectList[i].Update(ro.Threshold_lower, ro.Threshold_upper, ro.IgnoreDynamicMask, ro.IgnoreImageMask);
                     else
@@ -271,6 +327,13 @@ namespace AITool
                 }
                 this.ObjectList[i].Priority = i + 1;
 
+                if (!string.IsNullOrEmpty(this.ObjectList[i].LastRepair))
+                {
+                    string list = this.TypeName.EqualsIgnoreCase("default") ? "Relevant Objects" : $"{this.TypeName} list";
+                    string times = string.IsNullOrWhiteSpace(this.ObjectList[i].ActiveTimeRange) ? "" : $" ({this.ObjectList[i].ActiveTimeRange})";
+                    ClsRelevantObject.LimitRepairs.Enqueue($"{this.CameraName} / {list} / {this.ObjectList[i].Name}{times}: {this.ObjectList[i].LastRepair.Trim()}");
+                    this.ObjectList[i].LastRepair = "";
+                }
             }
 
 
@@ -585,6 +648,8 @@ namespace AITool
             if (AppSettings.Settings.ObjectsExcludedDict.ContainsKey(ro.Name))
                 return false;
 
+            //Exact match, so the same object can be added again with different times (e.g. a night version).
+            //Real duplicates (same name AND times) are removed by Update().
             ClsRelevantObject rofound = this.Get(ro, false, out int FoundIDX, true);
 
             if (rofound.IsNull())
@@ -656,6 +721,53 @@ namespace AITool
 
 
         }
+        //Like Get(name), but if the same object is listed more than once (e.g. a day and a night version),
+        //returns the ENABLED entry whose time range covers now. If none covers now, returns the first enabled
+        //entry (so the result is "not in time range", as before), then the first entry of any kind.
+        public ClsRelevantObject GetActiveNow(string objname, bool AllowEverything, out int FoundIDX)
+        {
+            FoundIDX = -1;
+            int first = -1;
+            int firstEnabled = -1;
+            DateTime now = DateTime.Now;
+
+            for (int i = 0; i < this.ObjectList.Count; i++)
+            {
+                ClsRelevantObject ro = this.ObjectList[i];
+                if (ro == null || !ro.Name.EqualsIgnoreCase(objname))
+                    continue;
+
+                if (first < 0)
+                    first = i;
+
+                if (ro.Enabled)
+                {
+                    if (firstEnabled < 0)
+                        firstEnabled = i;
+
+                    if (Global.IsTimeBetween(now, ro.ActiveTimeRange))
+                    {
+                        FoundIDX = i;
+                        return ro;
+                    }
+                }
+            }
+
+            if (firstEnabled >= 0)
+            {
+                FoundIDX = firstEnabled;
+                return this.ObjectList[firstEnabled];
+            }
+
+            if (first >= 0)
+            {
+                FoundIDX = first;
+                return this.ObjectList[first];
+            }
+
+            return this.Get(objname, AllowEverything, out FoundIDX);   //no entry with that name: "everything", if listed
+        }
+
         public ClsRelevantObject Get(string objname, bool AllowEverything, out int FoundIDX, List<ClsRelevantObject> ObjList = null, bool UseMainCamList = false)
         {
 
@@ -692,6 +804,31 @@ namespace AITool
 
             return null;
 
+        }
+
+        //Same decision as IsRelevant(Label, ...) for a single label, but read-only: no statistics or hit counts change.
+        public bool IsRelevantLabelNoStats(string Label, out bool IgnoreDynamicMask)
+        {
+            IgnoreDynamicMask = false;
+
+            this.Init();
+            if (!this.Initialized)
+                return false;
+
+            if (this.ObjectList.Count == 0 || this.EnabledCount == 0)  //same as IsRelevant: nothing enabled = everything allowed
+                return true;
+
+            ClsRelevantObject ro = this.GetActiveNow(Label, AllowEverything: true, out int FoundIDX);
+            if (ro.IsNull() || !ro.Enabled || !ro.Trigger)
+                return false;
+            if (!Global.IsTimeBetween(DateTime.Now, ro.ActiveTimeRange))
+                return false;
+            if (!(0 >= ro.PredSizeMinPercentOfImage && 0 <= ro.PredSizeMaxPercentOfImage))  //a label-only check has a size of 0, as in IsRelevant
+                return false;
+
+            if (ro.IgnoreDynamicMask.HasValue)
+                IgnoreDynamicMask = ro.IgnoreDynamicMask.Value;
+            return true;
         }
 
         public ResultType IsRelevant(string Label, out bool IgnoreImageMask, out bool IgnoreDynamicMask, string DbgDetail = "")
@@ -749,16 +886,24 @@ namespace AITool
 
                     if (pred.Result == ResultType.Relevant || IsNew)
                     {
-                        ClsRelevantObject ro = this.Get(label, AllowEverything: true, out int FoundIDX);
+                        ClsRelevantObject ro = this.GetActiveNow(label, AllowEverything: true, out int FoundIDX);
 
                         if (!ro.IsNull())
                         {
                             //Add the PercentOfImage size stats in any case:
                             if (pred.Confidence == 0 || pred.Confidence.Round() >= ro.Threshold_lower)
                             {
-                                ro.PercentSizeStats.AddToCalc(pred.PercentOfImage);
-                                ro.HeightStats.AddToCalc(pred.RectHeight);
-                                ro.WidthStats.AddToCalc(pred.RectWidth);
+                                //For a new detection the masks aren't known yet: hold the sizes back and only record
+                                //them once the detection turns out NOT to be masked (see ClsPrediction.CommitSizeStats).
+                                if (pred.DeferSizeStats)
+                                    pred.AddPendingSizeStats(ro);
+                                else
+                                {
+                                    if (ro.PercentSizeStats.AddToCalc(Convert.ToDecimal(pred.PercentOfImage), pred.Filename))
+                                        SizeRecords.Keep(pred.Filename, pred);
+                                    ro.HeightStats.AddToCalc(pred.RectHeight);
+                                    ro.WidthStats.AddToCalc(pred.RectWidth);
+                                }
                             }
 
                             if (ro.Enabled)

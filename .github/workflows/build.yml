@@ -1,0 +1,73 @@
+# Builds AITool (with the patches committed in this repository) on GitHub's Windows machines.
+#  - Every push: builds and attaches two zips to the run (Actions tab > the run > "Artifacts").
+#  - Pushing a tag that starts with "v" (e.g. v2.0-patched1): also publishes a GitHub Release.
+
+name: Build AITool
+
+on:
+  push:
+    branches: [ "**" ]
+    tags: [ "v*" ]
+  workflow_dispatch:        # lets you start a build by hand from the Actions tab
+
+permissions:
+  contents: write           # needed to create Releases
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Get this repository
+        uses: actions/checkout@v4
+
+      - name: Get ObjectListView (AITool needs it next to the repository folder)
+        shell: pwsh
+        run: git clone --depth 1 https://github.com/VorlonCD/ObjectListView.NET6.git "${{ github.workspace }}\..\ObjectListView.NET6"
+
+      - name: Install .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Build (needs the .NET Desktop Runtime on the PC)
+        shell: pwsh
+        run: dotnet publish src\UI\UI.csproj -c Release -o out\AITool --no-self-contained -p:PreBuildEvent= -p:PostBuildEvent=
+
+      - name: Build self-contained (runs without installing .NET)
+        shell: pwsh
+        run: dotnet publish src\UI\UI.csproj -c Release -r win-x64 --self-contained true -o out\AITool-selfcontained -p:PreBuildEvent= -p:PostBuildEvent=
+
+      - name: Make the zips
+        shell: pwsh
+        run: |
+          $name = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}" } else { "build-${{ github.run_number }}" }
+          Compress-Archive -Path out\AITool\* -DestinationPath "AITool-$name.zip"
+          Compress-Archive -Path out\AITool-selfcontained\* -DestinationPath "AITool-$name-selfcontained.zip"
+          Get-ChildItem *.zip | Format-Table Name, Length
+
+      - name: Attach the zips to this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: AITool-zips
+          path: "*.zip"
+
+      - name: Publish a Release (only for tags starting with v)
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: "*.zip"
+          generate_release_notes: true
+          body: |
+            AITool built from this repository, which is VorlonCD/bi-aidetection plus community fixes.
+            The source code for this build is this repository at this tag (GPL v2).
+
+            Which zip?
+            - AITool-...-selfcontained.zip: runs as is (bigger download).
+            - AITool-....zip: needs the free .NET Desktop Runtime installed.
+
+            To install: close AITool, back up your AITool folder, then unzip over it.
+            Your settings, cameras and history are not in the zip and are not touched.
+            Windows may show "Windows protected your PC": click "More info" > "Run anyway" (the build is not code-signed).

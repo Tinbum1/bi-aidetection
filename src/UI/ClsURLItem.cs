@@ -3,6 +3,7 @@
 using Newtonsoft.Json;
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -112,6 +113,12 @@ namespace AITool
         public int Threshold_Upper { get; set; } = 100;
         public bool UseAsRefinementServer { get; set; } = false;
         public string RefinementObjects { get; set; } = "";
+        //Cameras for which this refinement server is ALWAYS used, even if no other server found anything
+        //(e.g. a plate reader on a camera where cars can't be seen at night, only the plate).
+        public string RefinementAlwaysCameras { get; set; } = "";
+        //If true, this refinement server is not asked about objects that match an existing dynamic or static mask
+        //(e.g. a parked car). New objects are still sent.
+        public bool RefinementSkipMasked { get; set; } = false;
         [JsonIgnore]
         public ThreadSafe.Boolean RefinementUseCurrentlyValid { get; set; } = new ThreadSafe.Boolean(false);
         [JsonIgnore]
@@ -262,6 +269,88 @@ namespace AITool
             this.Type = type;
             this.Order = Order;
             this.Update(true);
+        }
+
+        //CodeProject.AI's YOLOv8 module starts with an empty list of custom models, and only fills it when something
+        //calls /v1/vision/custom/list. Blue Iris does that when it starts, AITool never did, so after a CPAI restart
+        //custom models (e.g. the license-plate model the ALPR module uses) weren't found. Call it per server
+        //(scheme://host:port): before the first image, every 10 minutes (covers CPAI restarting), and straight away
+        //(at most every 30s) when the last request to this server failed.
+        private static readonly ConcurrentDictionary<string, DateTime> CustomListCalled = new ConcurrentDictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+
+        private static readonly ConcurrentDictionary<string, System.Threading.SemaphoreSlim> CustomListLocks = new ConcurrentDictionary<string, System.Threading.SemaphoreSlim>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Returns the number of custom models the server reported, or -1 if it wasn't asked or didn't say.
+        /// Force: ask now (used when the server just answered "No custom models found"); if several images get that
+        /// answer at the same moment, they share one call.</summary>
+        public async Task<int> RefreshCustomModelListAsync(bool LastFailed, bool Force = false)
+        {
+            System.Threading.SemaphoreSlim lck = null;
+            try
+            {
+                if (!this.Type.ToString().StartsWith("CodeProject", StringComparison.OrdinalIgnoreCase))
+                    return -1;
+
+                if (!Uri.TryCreate(this.url, UriKind.Absolute, out Uri u))
+                    return -1;
+
+                string server = u.GetLeftPart(UriPartial.Authority);
+
+                if (Force)
+                {
+                    lck = CustomListLocks.GetOrAdd(server, _ => new System.Threading.SemaphoreSlim(1, 1));
+                    await lck.WaitAsync();
+                }
+
+                DateTime now = DateTime.Now;
+
+                if (CustomListCalled.TryGetValue(server, out DateTime last))
+                {
+                    double mins = (now - last).TotalMinutes;
+                    if (Force)
+                    {
+                        if ((now - last).TotalSeconds < 3)
+                            return -1;  //another image asked a moment ago
+                    }
+                    else if (mins < 10 && !(LastFailed && mins >= 0.5))
+                        return -1;
+                }
+
+                CustomListCalled[server] = now;  //set first, so other images arriving at the same moment don't call it too
+
+                using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(5));
+                using var client = new HttpClient();
+                using var content = new StringContent("");
+                using HttpResponseMessage resp = await client.PostAsync($"{server}/v1/vision/custom/list", content, cts.Token);
+                string json = await resp.Content.ReadAsStringAsync();
+
+                int count = -1;
+                try
+                {
+                    var jo = Newtonsoft.Json.Linq.JObject.Parse(json);
+                    if (jo["models"] is Newtonsoft.Json.Linq.JArray arr)
+                        count = arr.Count;
+                }
+                catch { }
+
+                if (Force)
+                    AITOOL.Log($"Info: Asked {server} for its custom model list again, because it said 'No custom models found' ({(count >= 0 ? count + " model(s) now" : "answer not understood")}).", this.CurSrv);
+                else if (resp.IsSuccessStatusCode)
+                    AITOOL.Log($"Debug: Asked {server} for its custom model list so CodeProject.AI loads it ({(count >= 0 ? count + " model(s)" : "answer not understood")}).", this.CurSrv);
+                else
+                    AITOOL.Log($"Debug: {server}/v1/vision/custom/list answered {(int)resp.StatusCode} {resp.StatusCode}.", this.CurSrv);
+
+                return count;
+            }
+            catch (Exception ex)
+            {
+                AITOOL.Log($"Debug: Couldn't get the custom model list from '{this.url}': {ex.Message}", this.CurSrv);
+                return -1;
+            }
+            finally
+            {
+                lck?.Release();
+            }
         }
 
         public async Task<bool> CheckIfOnlineAsync()

@@ -26,6 +26,8 @@ namespace AITool
         private static SemaphoreSlim semaphoreSlim = new SemaphoreSlim(1, 1);
         private static ThreadSafe.DateTime _LastSaveTime = new ThreadSafe.DateTime(DateTime.MinValue, AppSettings.Settings.DateFormat);
         private static ThreadSafe.Boolean _AlreadySaving = new ThreadSafe.Boolean(false);
+        public static bool IsSaving => _AlreadySaving;   // used at shutdown to wait for a running save
+        private static readonly object _SaveLock = new object();   // makes the "already saving?" check and set one step
         public class ClsSettings
         {
             [JsonIgnore]
@@ -146,14 +148,20 @@ namespace AITool
             public bool HistoryAutoRefresh = true;
             public bool HistoryStoreFalseAlerts = true;
             public bool HistoryStoreMaskedAlerts = true;
+            public bool HistoryStoreUnknownObjects = true;   //false: don't store pictures where every object found isn't in the camera's object list (e.g. only a 'Tv')
             public bool HistoryRestrictMinThresholdAtSource = true;
             public bool HistoryFilterRelevant = false;
             public bool HistoryFilterNoSuccess = false;
             public bool HistoryFilterPeople = false;
             public bool HistoryFilterAnimals = false;
             public bool HistoryFilterVehicles = false;
+            public string HistoryFilterVehicleType = "";   //with Only Vehicles: just this type (e.g. "Car"), "" = any vehicle
+            public string HistoryFilterPersonType = "";    //with Only People: "Person" or "Face", "" = either
+            public string HistoryFilterAnimalType = "";    //with Only Animals: just this animal (e.g. "Fox"), "" = any animal
             public bool HistoryFilterSkipped = false;
             public bool HistoryFilterMasked = false;
+            public bool HistoryFilterHideMarkedFalse = false;
+            public bool HistoryFilterOnlyMarkedFalse = false;
             public bool HistoryMergeDuplicatePredictions = true;
             public int HistoryHoursBetweenCleaning = 24;
 
@@ -230,14 +238,16 @@ namespace AITool
                 return false;
 
 
-            if (_AlreadySaving)
+            //Check and set in one step, otherwise two threads can both get past and save at the same time.
+            lock (_SaveLock)
             {
-                Log("Trace: *** Had to exit from save? ***");
-                return false;
+                if (_AlreadySaving)
+                {
+                    Log("Trace: *** Had to exit from save? ***");
+                    return false;
+                }
+                _AlreadySaving = true;
             }
-
-            //await semaphoreSlim.WaitAsync();
-            _AlreadySaving = true;
 
             bool Ret = false;
             try
@@ -287,7 +297,12 @@ namespace AITool
                     Ret = true;
                     AppSettings.LastSettingsJSON = CurSettingsJSON;
                     //save a backup of settings to the registry since I've had a few times my raid array was going bad and I lost both backup and json files
-                    Global.SaveRegSetting("BackupSettingsJSON", CurSettingsJSON);
+                    //(only if it is a sensible size - very large values bloat the registry and slow every save;
+                    // the .bak file next to the settings file is the backup in that case)
+                    if (CurSettingsJSON.Length <= 2_000_000)
+                        Global.SaveRegSetting("BackupSettingsJSON", CurSettingsJSON);
+                    else
+                        Global.DeleteRegSetting("BackupSettingsJSON");
                     Log($"Trace: JSON Settings saved to REGISTRY and {AppSettings.Settings.SettingsFileName}");
                 }
                 else

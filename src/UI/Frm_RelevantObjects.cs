@@ -25,9 +25,110 @@ namespace AITool
         private bool NeedsSaving = false;
         private bool Loading = false;
 
+        private Button btnResetSizeStats;
+        private Button btnResetSizeStatsAll;
+
         public Frm_RelevantObjects()
         {
             InitializeComponent();
+
+            //"Reset Size Stats" next to Reset / Add Defaults: clears the recorded object sizes only
+            this.btnResetSizeStats = new Button
+            {
+                Text = "Reset Size Stats",
+                Anchor = AnchorStyles.Bottom | AnchorStyles.Left,
+                Size = new Size(this.btn_adddefaults.Width + 30, this.btn_adddefaults.Height),
+                Location = new Point(this.btn_adddefaults.Right + 8, this.btn_adddefaults.Top),
+                UseVisualStyleBackColor = true
+            };
+            this.btnResetSizeStats.Click += this.btnResetSizeStats_Click;
+            this.Controls.Add(this.btnResetSizeStats);
+
+            //...and the same for every list on every camera
+            this.btnResetSizeStatsAll = new Button
+            {
+                Text = "Reset Size Stats (All Cameras)",
+                Anchor = AnchorStyles.Bottom | AnchorStyles.Left,
+                AutoSize = true,
+                Height = this.btn_adddefaults.Height,
+                Location = new Point(this.btnResetSizeStats.Right + 8, this.btnResetSizeStats.Top),
+                UseVisualStyleBackColor = true
+            };
+            this.btnResetSizeStatsAll.Click += this.btnResetSizeStatsAll_Click;
+            this.Controls.Add(this.btnResetSizeStatsAll);
+        }
+
+        private void btnResetSizeStatsAll_Click(object sender, EventArgs e)
+        {
+            using var Trace = new Trace();
+
+            if (MessageBox.Show(this,
+                    "Clear the recorded sizes (smallest, average and largest seen) of every object, in every list, on ALL cameras?\r\n\r\n" +
+                    "Your size limits, confidence limits and other settings are NOT changed. New sizes are recorded from now on.",
+                    "Reset Size Stats (All Cameras)", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+
+            int lists = 0;
+            int count = 0;
+            foreach (Camera cam in AppSettings.Settings.CameraList)
+            {
+                if (cam == null)
+                    continue;
+
+                List<ClsRelevantObjectManager> managers = new List<ClsRelevantObjectManager>();
+                foreach (PropertyInfo prop in cam.GetType().GetProperties())
+                {
+                    if (prop.PropertyType == typeof(ClsRelevantObjectManager) && prop.GetValue(cam) is ClsRelevantObjectManager rom)
+                        managers.Add(rom);
+                }
+                if (cam.maskManager != null && cam.maskManager.MaskTriggeringObjects != null)
+                    managers.Add(cam.maskManager.MaskTriggeringObjects);
+
+                foreach (ClsRelevantObjectManager rom in managers)
+                {
+                    lists++;
+                    foreach (ClsRelevantObject obj in rom.ObjectList)
+                    {
+                        if (obj == null)
+                            continue;
+                        obj.PercentSizeStats?.Clear();
+                        obj.WidthStats?.Clear();
+                        obj.HeightStats?.Clear();
+                        count++;
+                    }
+                }
+            }
+
+            AITOOL.Log($"Reset the recorded size stats of {count} objects in {lists} lists on all cameras.");
+            AppSettings.SaveAsync(true);
+            MessageBox.Show(this, $"Cleared the recorded sizes of {count} objects in {lists} lists.", "Reset Size Stats (All Cameras)", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        private void btnResetSizeStats_Click(object sender, EventArgs e)
+        {
+            using var Trace = new Trace();
+            if (this.TempObjectManager == null)
+                return;
+
+            if (MessageBox.Show(this,
+                    "Clear the recorded sizes (smallest, average and largest seen) of every object in this list?\r\n\r\n" +
+                    "Your size limits, confidence limits and other settings are NOT changed. New sizes are recorded from now on.",
+                    "Reset Size Stats", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+
+            int count = 0;
+            foreach (ClsRelevantObject obj in this.TempObjectManager.ObjectList)
+            {
+                if (obj == null)
+                    continue;
+                obj.PercentSizeStats?.Clear();
+                obj.WidthStats?.Clear();
+                obj.HeightStats?.Clear();
+                count++;
+            }
+
+            AITOOL.Log($"Reset the recorded size stats of {count} objects in '{this.ROMName}'.");
+            AppSettings.SaveAsync(true);
         }
 
         private void Frm_RelevantObjects_Load(object sender, EventArgs e)
@@ -354,11 +455,38 @@ namespace AITool
                     //        return;
                     //    }
                     //}
-                    this.ro.Threshold_lower = lower;
-                    this.ro.Threshold_upper = upper;
+                    //Max must not be lower than Min (the object could then never trigger). If it is, keep the old
+                    //values and say why - e.g. to raise both, change Max first.
+                    double minPct = tb_MinPercent.Text.ToDouble();
+                    double maxPct = tb_maxpercent.Text.ToDouble();
+                    List<string> problems = new List<string>();
 
-                    this.ro.PredSizeMinPercentOfImage = tb_MinPercent.Text.ToDouble();
-                    this.ro.PredSizeMaxPercentOfImage = tb_maxpercent.Text.ToDouble();
+                    if (lower < 0 || upper > 100 || upper < lower)
+                    {
+                        problems.Add($"Confidence: Max ({upper}%) must be from Min ({lower}%) up to 100%.");
+                        this.tb_ConfidenceLower.Text = this.ro.Threshold_lower.ToString();
+                        this.tb_ConfidenceUpper.Text = this.ro.Threshold_upper.ToString();
+                    }
+                    else
+                    {
+                        this.ro.Threshold_lower = lower;
+                        this.ro.Threshold_upper = upper;
+                    }
+
+                    if (minPct < 0 || maxPct > 100 || maxPct < minPct)
+                    {
+                        problems.Add($"Size: Max % ({maxPct}) must be from Min % ({minPct}) up to 100.");
+                        this.tb_MinPercent.Text = this.ro.PredSizeMinPercentOfImage.ToString();
+                        this.tb_maxpercent.Text = this.ro.PredSizeMaxPercentOfImage.ToString();
+                    }
+                    else
+                    {
+                        this.ro.PredSizeMinPercentOfImage = minPct;
+                        this.ro.PredSizeMaxPercentOfImage = maxPct;
+                    }
+
+                    if (problems.Count > 0)
+                        MessageBox.Show(this, $"Not changed for '{this.ro.Name}':\r\n\r\n{string.Join("\r\n", problems)}\r\n\r\nThe previous values have been put back. To raise both Min and Max, change Max first; to lower both, change Min first.", "Relevant Objects", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
 
             }

@@ -94,6 +94,7 @@
             automaticallyRefreshToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             storeFalseAlertsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             storeMaskedAlertsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            storeUnknownObjectsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             restrictThresholdAtSourceToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             mergeDuplicatePredictionsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             toolStripButtonDetails = new System.Windows.Forms.ToolStripButton();
@@ -955,7 +956,7 @@
             // 
             // toolStripDropDownButtonOptions
             // 
-            toolStripDropDownButtonOptions.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { cb_showMask, cb_showObjects, showOnlyRelevantObjectsToolStripMenuItem, cb_follow, automaticallyRefreshToolStripMenuItem, storeFalseAlertsToolStripMenuItem, storeMaskedAlertsToolStripMenuItem, restrictThresholdAtSourceToolStripMenuItem, mergeDuplicatePredictionsToolStripMenuItem });
+            toolStripDropDownButtonOptions.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { cb_showMask, cb_showObjects, showOnlyRelevantObjectsToolStripMenuItem, cb_follow, automaticallyRefreshToolStripMenuItem, storeFalseAlertsToolStripMenuItem, storeMaskedAlertsToolStripMenuItem, storeUnknownObjectsToolStripMenuItem, restrictThresholdAtSourceToolStripMenuItem, mergeDuplicatePredictionsToolStripMenuItem });
             toolStripDropDownButtonOptions.Image = (System.Drawing.Image)resources.GetObject("toolStripDropDownButtonOptions.Image");
             toolStripDropDownButtonOptions.ImageTransparentColor = System.Drawing.Color.Magenta;
             toolStripDropDownButtonOptions.Name = "toolStripDropDownButtonOptions";
@@ -1035,6 +1036,16 @@
             storeMaskedAlertsToolStripMenuItem.Text = "Store Masked Alerts";
             storeMaskedAlertsToolStripMenuItem.ToolTipText = "If disabled the database will be smaller, leave enabled for better troubleshooting";
             storeMaskedAlertsToolStripMenuItem.Click += storeMaskedAlertsToolStripMenuItem_Click;
+            // 
+            // storeUnknownObjectsToolStripMenuItem
+            // 
+            storeUnknownObjectsToolStripMenuItem.CheckOnClick = true;
+            storeUnknownObjectsToolStripMenuItem.ImageScaling = System.Windows.Forms.ToolStripItemImageScaling.None;
+            storeUnknownObjectsToolStripMenuItem.Name = "storeUnknownObjectsToolStripMenuItem";
+            storeUnknownObjectsToolStripMenuItem.Size = new System.Drawing.Size(223, 22);
+            storeUnknownObjectsToolStripMenuItem.Text = "Store Unknown Objects";
+            storeUnknownObjectsToolStripMenuItem.ToolTipText = "If disabled, pictures where every object found isn't in that camera's object list (e.g. only a 'Tv') aren't stored in History";
+            storeUnknownObjectsToolStripMenuItem.Click += storeUnknownObjectsToolStripMenuItem_Click;
             // 
             // restrictThresholdAtSourceToolStripMenuItem
             // 
@@ -3906,6 +3917,7 @@
         private DBLayoutPanel dbLayoutPanel3;
         private System.Windows.Forms.ToolStripMenuItem storeFalseAlertsToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem storeMaskedAlertsToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem storeUnknownObjectsToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem showOnlyRelevantObjectsToolStripMenuItem;
         private System.Windows.Forms.Button btnSaveTo;
         private BrightIdeasSoftware.FastObjectListView folv_log;

@@ -1,6 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
-        <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+        <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+        <!-- WFO1000 (designer serialization) became a build error after .NET 8; ignoring it keeps the .NET 8 behaviour -->
+        <NoWarn>$(NoWarn);WFO1000</NoWarn>
         <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
         <ForceDesignerDpiUnaware>true</ForceDesignerDpiUnaware>
         <LangVersion>latest</LangVersion>
@@ -122,9 +124,9 @@
         <PackageReference Include="NLog" Version="5.3.2" />
         <PackageReference Include="NVorbis" Version="0.10.5" />
         <PackageReference Include="Octokit" Version="11.0.1" />
-        <PackageReference Include="SixLabors.ImageSharp" Version="3.1.4" />
+        <PackageReference Include="SixLabors.ImageSharp" Version="3.1.*" />
         <PackageReference Include="SolarCalculator" Version="3.3.0" />
-        <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.8" />
+        <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.*" />
         <PackageReference Include="System.Buffers" Version="4.5.1" />
         <PackageReference Include="System.Management" Version="8.0.0" />
         <PackageReference Include="System.Memory" Version="4.5.5" />

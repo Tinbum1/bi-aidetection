@@ -51,6 +51,20 @@ namespace AITool
             this.CameraName = cameraName;
             this.ImagePath = imagePath;
             this.Label = label;
+
+            //AI servers can return boxes that run a few pixels past the edge of the image.
+            //Keep mask positions inside the picture so later crops/comparisons never go out of bounds.
+            if (imageWidth > 0)
+            {
+                xmin = Math.Max(0, Math.Min(xmin, imageWidth));
+                xmax = Math.Max(0, Math.Min(xmax, imageWidth));
+            }
+            if (imageHeight > 0)
+            {
+                ymin = Math.Max(0, Math.Min(ymin, imageHeight));
+                ymax = Math.Max(0, Math.Min(ymax, imageHeight));
+            }
+
             this.Xmin = xmin;
             this.Ymin = ymin;
             this.Xmax = xmax;
@@ -112,6 +126,18 @@ namespace AITool
                 Log($"Trace: Percentage Intersection of object: {percentageIntersect.ToPercent()} Current '{this.Label}' key={this.Key}, Tested '{other.Label}' key={other.Key}", "", other.CameraName, other.ImagePath);
             }
 
+            double percentMatch = this.ScalePercent == 0 ? this.PercentMatch : this.ScalePercent;
+
+            return percentageIntersect >= percentMatch;
+        }
+
+        //Same test as Equals(), but changes nothing (Equals records the match percentage on both objects).
+        public bool MatchesNoUpdate(ObjectPosition other)
+        {
+            if (other == null)
+                return false;
+
+            double percentageIntersect = this._objRectangle.IntersectPercent(other._objRectangle);
             double percentMatch = this.ScalePercent == 0 ? this.PercentMatch : this.ScalePercent;
 
             return percentageIntersect >= percentMatch;

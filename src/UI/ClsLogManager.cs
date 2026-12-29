@@ -39,6 +39,13 @@ namespace AITool
         private int _MaxAgeDays = 0;
         private string _LastSource = "None";
         private string _LastCamera = "None";
+
+        //Camera / AI server / image of the operation that is logging, carried along its own async flow.
+        //Used when a log call doesn't name them, instead of whatever another thread logged last
+        //(which made e.g. a crop error in the GUI show the camera an unrelated image happened to be from).
+        private static readonly AsyncLocal<string> _FlowCamera = new AsyncLocal<string>();
+        private static readonly AsyncLocal<string> _FlowAIServer = new AsyncLocal<string>();
+        private static readonly AsyncLocal<string> _FlowImage = new AsyncLocal<string>();
         private string _LastAIServer = "None";
         private string _LastImage = "None";
 
@@ -290,28 +297,36 @@ namespace AITool
                     this.LastLogItm.Source = Source;
 
                 if (Camera == null || string.IsNullOrWhiteSpace(Camera))
-                    this.LastLogItm.Camera = this._LastCamera;
+                    this.LastLogItm.Camera = string.IsNullOrEmpty(_FlowCamera.Value) ? "None" : _FlowCamera.Value;
                 else
                 {
                     this.LastLogItm.Camera = Camera;
                     if (!Camera.StartsWith("Trace-"))
+                    {
                         this._LastCamera = Camera;
+                        _FlowCamera.Value = Camera;
+                    }
                 }
 
                 if (AIServer == null || string.IsNullOrWhiteSpace(AIServer))
-                    this.LastLogItm.AIServer = this._LastAIServer;
+                    this.LastLogItm.AIServer = string.IsNullOrEmpty(_FlowAIServer.Value) ? "None" : _FlowAIServer.Value;
                 else
                 {
                     this.LastLogItm.AIServer = AIServer;
                     if (!AIServer.StartsWith("Trace-"))
+                    {
                         this._LastAIServer = AIServer;
+                        _FlowAIServer.Value = AIServer;
+                    }
                 }
 
                 if (Image == null || string.IsNullOrWhiteSpace(Image))
-                    this.LastLogItm.Image = this._LastImage;
+                    this.LastLogItm.Image = string.IsNullOrEmpty(_FlowImage.Value) ? this._LastImage : _FlowImage.Value;
                 else
                 {
                     this.LastLogItm.Image = Path.GetFileName(Image);
+                    if (!Image.StartsWith("Trace-"))
+                        _FlowImage.Value = this.LastLogItm.Image;
                 }
 
                 if (Time.HasValue)

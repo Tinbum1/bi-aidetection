@@ -520,7 +520,18 @@ namespace AITool
                     DecoderOptions dc = new DecoderOptions();
                     using (SixLabors.ImageSharp.Image image = SixLabors.ImageSharp.Image.Load(img.ToMemStream()))  //, out IImageFormat format))
                     {
-                        image.Mutate(i => i.Crop(SixLabors.ImageSharp.Rectangle.FromLTRB(cropArea.Left, cropArea.Top, cropArea.Right, cropArea.Bottom)));
+                        // AI servers can return boxes that run slightly past the image edge.
+                        // Clamp the crop area to the image so ImageSharp does not throw
+                        // "Crop rectangle should be smaller than the source bounds".
+                        int left   = Math.Max(0, cropArea.Left);
+                        int top    = Math.Max(0, cropArea.Top);
+                        int right  = Math.Min(image.Width,  cropArea.Right);
+                        int bottom = Math.Min(image.Height, cropArea.Bottom);
+
+                        if (right <= left || bottom <= top)
+                            return null;   // box is entirely outside the image
+
+                        image.Mutate(i => i.Crop(SixLabors.ImageSharp.Rectangle.FromLTRB(left, top, right, bottom)));
 
                         using (MemoryStream ms = new MemoryStream())
                         {
@@ -991,6 +1002,11 @@ namespace AITool
             string refinepreds = "";
             DateTime now = DateTime.Now;
 
+            //Which refinement servers THIS picture may use. This used to be one flag on each server, shared by every
+            //picture: another picture looking for a refinement server reset it, so this picture could wait the full
+            //MaxWaitForAIServerMS ("only '0' of '1' available") while the server sat idle.
+            HashSet<ClsURLItem> refineValid = new HashSet<ClsURLItem>();
+
             Stopwatch sw = Stopwatch.StartNew();
 
             try
@@ -1000,7 +1016,6 @@ namespace AITool
                 //preprocess a few things...
                 for (int i = 0; i < AppSettings.Settings.AIURLList.Count; i++)
                 {
-                    AppSettings.Settings.AIURLList[i].RefinementUseCurrentlyValid = false;  //assume false at start of each loop
 
                     if (AppSettings.Settings.AIURLList[i].UseAsRefinementServer)
                     {
@@ -1038,10 +1053,26 @@ namespace AITool
 
                         if (GetRefinementServer && predictions != null)
                         {
+                            //Cameras listed in RefinementAlwaysCameras always use this refinement server
+                            bool alwaysRefine = Global.IsInList(cam.Name, AppSettings.Settings.AIURLList[i].RefinementAlwaysCameras ?? "", ",;|", false);
+                            if (alwaysRefine)
+                            {
+                                RefineMatchCount++;
+                                refineValid.Add(AppSettings.Settings.AIURLList[i]);
+                            }
+
                             //set temp flag to indicate if the server can be CURRENTLY used as a refinement server
+                            if (!alwaysRefine)
                             foreach (ClsPrediction pred in predictions)
                             {
                                 bool fnd = false;
+
+                                //"Skip objects that are already masked" ticked: leave out e.g. a parked car that is already masked
+                                if (pred.Result == ResultType.Relevant && AppSettings.Settings.AIURLList[i].RefinementSkipMasked && pred.WouldBeMasked())
+                                {
+                                    Log($"Debug: Not asking refinement server {AppSettings.Settings.AIURLList[i]} about '{pred.Label}': it matches an existing mask.");
+                                    continue;
+                                }
 
                                 if (pred.Result == ResultType.Relevant)
                                 {
@@ -1058,7 +1089,7 @@ namespace AITool
                                     if (fnd)
                                     {
                                         RefineMatchCount++;
-                                        AppSettings.Settings.AIURLList[i].RefinementUseCurrentlyValid = true;
+                                        refineValid.Add(AppSettings.Settings.AIURLList[i]);
                                         break;
                                     }
                                 }
@@ -1066,7 +1097,8 @@ namespace AITool
                             }
 
 
-                            if (!AppSettings.Settings.AIURLList[i].RefinementUseCurrentlyValid)
+                            AppSettings.Settings.AIURLList[i].RefinementUseCurrentlyValid = refineValid.Contains(AppSettings.Settings.AIURLList[i]);  //only shown, not used to decide
+                            if (!refineValid.Contains(AppSettings.Settings.AIURLList[i]))
                             {
                                 AppSettings.Settings.AIURLList[i].LastTestedTime = DateTime.Now;
                                 AppSettings.Settings.AIURLList[i].LastSkippedReason = $"Refine: No matched refine objects";
@@ -1179,7 +1211,7 @@ namespace AITool
 
                                                         if (GetRefinementServer)
                                                         {
-                                                            if (url.RefinementUseCurrentlyValid)
+                                                            if (refineValid.Contains(url))
                                                             {
                                                                 url.LastResultMessage = "Working [refinement]...";
                                                                 url.LastSkippedReason = url.LastSkippedReason.Prepend("[UsedRefine]");
@@ -2206,11 +2238,43 @@ namespace AITool
 
         public static async Task<ClsAIServerResponse> GetDetectionsFromAIServer(ClsImageQueueItem CurImg, ClsURLItem AiUrl, Camera cam)
         {
+            ClsAIServerResponse ret = await GetDetectionsFromAIServerOnce(CurImg, AiUrl, cam);
+
+            //Just after CodeProject.AI restarts, its YOLOv8 module has no custom models until /v1/vision/custom/list is
+            //called, so modules that use them (e.g. ALPR) answer "No custom models found". Ask for the list straight away
+            //and send this image once more, instead of losing it.
+            if (!ret.Success && ret.Error.IsNotEmpty() && ret.Error.IndexOf("No custom models found", StringComparison.OrdinalIgnoreCase) >= 0
+                && AiUrl.Type.ToString().StartsWith("CodeProject", StringComparison.OrdinalIgnoreCase))
+            {
+                Log($"Info: '{AiUrl.CurSrv}' said 'No custom models found' (CodeProject.AI has probably just restarted). Asking it to load them and trying this image again.", AiUrl.CurSrv, cam, CurImg);
+                await AiUrl.RefreshCustomModelListAsync(true, true);
+                await Task.Delay(1000);
+
+                ClsAIServerResponse retry = await GetDetectionsFromAIServerOnce(CurImg, AiUrl, cam);
+                if (retry.Success)
+                {
+                    //the first attempt's failure shouldn't count against this server
+                    AiUrl.CurErrCount--;
+                    AiUrl.ErrCount--;
+                    Log($"Info: '{AiUrl.CurSrv}' worked on the second try.", AiUrl.CurSrv, cam, CurImg);
+                }
+                ret = retry;
+            }
+
+            return ret;
+        }
+
+        private static async Task<ClsAIServerResponse> GetDetectionsFromAIServerOnce(ClsImageQueueItem CurImg, ClsURLItem AiUrl, Camera cam)
+        {
             using var Trace = new Trace();  //This c# 8.0 using feature will auto dispose when the function is done.
 
             ClsAIServerResponse ret = new ClsAIServerResponse();
 
             ret.AIURL = AiUrl;
+
+            //CodeProject.AI only loads its custom models (YOLOv8) after /v1/vision/custom/list is called
+            await AiUrl.RefreshCustomModelListAsync(AiUrl.ErrsInRowCount > 0);
+
             AiUrl.LastResultMessage = "";
             AiUrl.LastResultSuccess = false;
 
@@ -2299,7 +2363,16 @@ namespace AITool
                         {
                             if (response != null)
                             {
-                                if (!response.success || !string.IsNullOrWhiteSpace(response.error)) // || )
+                                //Some modules report "nothing found" as a FAILURE (e.g. Face Processing answers
+                                //"No face found in image" with code 500). That's a normal result, not a server problem.
+                                //Counting it as an error rested the server for 'MinSecondsBetweenFailedURLRetry' (30s),
+                                //so every other image needing it waited 30s and timed out. Treat it as "found nothing".
+                                bool NothingFound = response.error.Has("no face found") || response.error.Has("no faces found") ||
+                                                    response.error.Has("no plates found") || response.error.Has("no objects found");
+                                if (NothingFound)
+                                    Log($"Debug: '{AiUrl.Type}' found nothing ('{response.error}') - not an error.", AiUrl.CurSrv, cam, CurImg);
+
+                                if (!NothingFound && (!response.success || !string.IsNullOrWhiteSpace(response.error))) // || )
                                 {
                                     string err = "";
                                     if (!string.IsNullOrWhiteSpace(response.error))
@@ -3298,7 +3371,7 @@ namespace AITool
             // check if camera is still in the first half of the cooldown. If yes, don't analyze to minimize cpu load.
             //only analyze if 50% of the cameras cooldown time since last detection has passed
             double secs = (DateTime.Now - cam.last_trigger_time).TotalSeconds;
-            double halfcool = cam.cooldown_time_seconds / 2;
+            double halfcool = cam.cooldown_time_seconds / 2.0;   //2.0 so e.g. 5 s gives 2.5 s, not 2 s
 
             //ClsAIServerResponse asr = new ClsAIServerResponse();
             ClsAIServerResponse[] asrs = new ClsAIServerResponse[] { };
@@ -3426,7 +3499,22 @@ namespace AITool
                         }
 
                         //see if there are any refinement servers we need to ask for info...
-                        if (AIURLListAvailableRefineServerCount > 0 && RelevantPredictionCount > 0)
+                        //Normally only ask refinement servers if something relevant was found. A refinement server
+                        //can also list cameras it should ALWAYS be used for (e.g. plates at night, when no car is seen).
+                        bool alwaysRefineCam = false;
+                        foreach (ClsURLItem u in AppSettings.Settings.AIURLList)
+                        {
+                            if (u.Enabled && u.UseAsRefinementServer && Global.IsInList(cam.Name, u.RefinementAlwaysCameras ?? "", ",;|", false))
+                            {
+                                alwaysRefineCam = true;
+                                break;
+                            }
+                        }
+
+                        //counted here rather than read from the shared AIURLListAvailableRefineServerCount, which other
+                        //pictures reset to 0 while they look for servers (refinement could be skipped without a word)
+                        int refineServerCount = AppSettings.Settings.AIURLList.Count(u => u.Enabled && u.UseAsRefinementServer);
+                        if (refineServerCount > 0 && (RelevantPredictionCount > 0 || alwaysRefineCam))
                         {
                             List<ClsURLItem> RefineURLs = await WaitForNextURL(cam, true, initialpredictions, "", ret.OutURLs);
                             if (RefineURLs.Count > 0)
@@ -3617,6 +3705,10 @@ namespace AITool
                             if (pred.Result == ResultType.Relevant)
                                 pred.AnalyzePrediction(SkipDynamicMaskCheck: false);  //this may increase things like hitcount for relevant objects since it is run twice, may want to figure this out later
                         }
+
+                        //All masks are now known: record object sizes for detections that weren't masked
+                        foreach (ClsPrediction pred in predictions)
+                            pred.CommitSizeStats();
 
 
                         //sort predictions so most important are at the top
@@ -3934,7 +4026,11 @@ namespace AITool
 
                 CurImg.LifeTimeMS = (long)(DateTime.Now - CurImg.TimeCreated).TotalMilliseconds;
                 tcalc.AddToCalc(CurImg.TotalTimeMS);
-                qcalc.AddToCalc(CurImg.QueueWaitMS);
+                //count EVERY processed image: AddToCalc ignores 0, so images that waited 0 ms in the queue were never counted
+                if (CurImg.QueueWaitMS > 0)
+                    qcalc.AddToCalc(CurImg.QueueWaitMS);
+                else
+                    qcalc.CountItem();
                 fcalc.AddToCalc(CurImg.FileLockMS);
                 lcalc.AddToCalc(CurImg.FileLoadMS);
                 icalc.AddToCalc(CurImg.LifeTimeMS);
@@ -3985,7 +4081,7 @@ namespace AITool
 
 
 
-        public static MaskResultInfo Outsidemask(Camera cam, double xmin, double xmax, double ymin, double ymax, int width, int height)
+        public static MaskResultInfo Outsidemask(Camera cam, double xmin, double xmax, double ymin, double ymax, int width, int height, string ObjectMaskFor = null)
         {
             using var Trace = new Trace();  //This c# 8.0 using feature will auto dispose when the function is done.
 
@@ -3997,7 +4093,8 @@ namespace AITool
             try
             {
 
-                foundfile = cam.GetMaskFile(true);
+                //ObjectMaskFor: check the mask that only applies to that object (e.g. 'car'), not the camera's normal mask
+                foundfile = string.IsNullOrWhiteSpace(ObjectMaskFor) ? cam.GetMaskFile(true) : cam.GetObjectMaskFile(ObjectMaskFor);
 
                 if (!string.IsNullOrEmpty(foundfile) && System.IO.File.Exists(foundfile))
                 {

@@ -191,6 +191,7 @@ namespace AITool
 
         [JsonIgnore]
         public int stats_skipped_images_session { get; set; } = 0; //Images that were skipped due to cooldown or retry count
+        public DateTime StatsResetTime { get; set; } = DateTime.MinValue; //Stats tab graphs only count history from this time ("Reset Stats")
 
 
         public string last_image_file { get; set; } = "";
@@ -482,6 +483,26 @@ namespace AITool
         }
 
 
+        /// <summary>
+        /// An image mask that only applies to one object (e.g. 'car'), next to the camera's normal mask:
+        /// Gate_1920x1080.bmp -> Gate_1920x1080.obj-car.bmp
+        /// </summary>
+        /// <summary>Name of the object mask that covers every vehicle type (car, truck, bus, motorcycle...): Gate_1920x1080.obj-all-vehicles.bmp</summary>
+        public const string AllVehiclesMask = "All vehicles";
+
+        public static string ObjectMaskPath(string mainMaskFile, string objectName)
+        {
+            if (string.IsNullOrWhiteSpace(mainMaskFile) || string.IsNullOrWhiteSpace(objectName))
+                return "";
+            string safe = new string(objectName.Trim().ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray());
+            return Path.Combine(Path.GetDirectoryName(mainMaskFile), $"{Path.GetFileNameWithoutExtension(mainMaskFile)}.obj-{safe}.bmp");
+        }
+
+        public string GetObjectMaskFile(string objectName, ClsImageQueueItem CurImg = null, ImageResItem ir = null)
+        {
+            return ObjectMaskPath(this.GetMaskFile(false, CurImg, ir), objectName);
+        }
+
         public string GetMaskFile(bool MustExist, ClsImageQueueItem CurImg = null, ImageResItem ir = null)
         {
             string ret = "";
@@ -742,16 +763,21 @@ namespace AITool
             //public int PredSizeMaxHeight = 0;
             //public int PredSizeMaxWidth = 0;
 
-            if (this.PredSizeMinPercentOfImage > 0 && pred.PercentOfImage.Round() < this.PredSizeMinPercentOfImage)
+            //License plates are always a tiny part of the image, and only come from a plate reader
+            //after a vehicle has already passed these checks, so the camera's MINIMUM size limits
+            //are not applied to them (the maximum limits still are).
+            bool isPlate = pred.ObjType == ObjectType.LicensePlate;
+
+            if (!isPlate && this.PredSizeMinPercentOfImage > 0 && pred.PercentOfImage.Round() < this.PredSizeMinPercentOfImage)
                 ret = ResultType.TooSmallPercent;
             else if (this.PredSizeMaxPercentOfImage > 0 && pred.PercentOfImage.Round() > this.PredSizeMaxPercentOfImage)
                 ret = ResultType.TooLargePercent;
 
             if (ret == ResultType.Relevant)
             {
-                if (pred.RectWidth < this.PredSizeMinWidth)
+                if (!isPlate && pred.RectWidth < this.PredSizeMinWidth)
                     ret = ResultType.TooSmallWidth;
-                else if (pred.RectHeight < this.PredSizeMinHeight)
+                else if (!isPlate && pred.RectHeight < this.PredSizeMinHeight)
                     ret = ResultType.TooSmallHeight;
                 else if (this.PredSizeMaxWidth > 0 && pred.RectWidth > this.PredSizeMaxWidth)
                     ret = ResultType.TooLargeWidth;

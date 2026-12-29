@@ -67,6 +67,74 @@ namespace AITool
 
             this.InitializeComponent();
 
+            //History tab: make the caption sit at the top and the picture fill exactly the space
+            //below it, so the whole image is always scaled to fit when the window is made smaller.
+            //(Anchored on all four sides, it could end up wider than its panel and get cut off.)
+            this.lbl_objects.Dock = DockStyle.Top;
+            this.pictureBox1.Dock = DockStyle.Fill;
+            this.pictureBox1.BringToFront();
+            this.pictureBox1.Resize += (resizeSender, resizeArgs) => this.pictureBox1.Invalidate();   //redraw the boxes at the new size
+
+            //Stats tab graphs: describe both axes, all in the same font
+            Font axisFont = new Font("Segoe UI", 9F);
+            this.timeline.ChartAreas[0].AxisX.Title = "Time of day (hours): images processed in each half hour, added up over the last 14 days or since Reset Stats";
+            this.timeline.ChartAreas[0].AxisY.Title = "Images";
+            this.chart_confidence.ChartAreas[0].AxisX.Title = "Detection confidence (%): how sure the AI was of each object (orange = irrelevant, green = relevant), over the same period";
+            this.chart_confidence.ChartAreas[0].AxisY.Title = "Detections";
+            foreach (System.Windows.Forms.DataVisualization.Charting.Chart chart in new[] { this.timeline, this.chart_confidence })
+            {
+                chart.ChartAreas[0].AxisX.TitleFont = axisFont;
+                chart.ChartAreas[0].AxisY.TitleFont = axisFont;
+            }
+
+            //History: "Mark as Wrongly Relevant" in the right-click menu, and two filters for marked images
+            this.menuMarkFalse = new ToolStripMenuItem("Mark as Wrongly Relevant");
+            this.menuMarkFalse.Click += this.menuMarkFalse_Click;
+            this.contextMenuStripHistory.Items.Insert(0, this.menuMarkFalse);
+            this.contextMenuStripHistory.Items.Insert(1, new ToolStripSeparator());
+            this.contextMenuStripHistory.Opening += (menuSender, menuArgs) =>
+            {
+                List<History> sel = this.SelectedHistoryItems();
+                this.menuMarkFalse.Enabled = sel.Count > 0;
+                this.menuMarkFalse.Text = sel.Count > 0 && sel.All(h => h.MarkedFalse) ? "Unmark (not wrongly relevant)" : "Mark as Wrongly Relevant";
+                this.BuildMarkObjectsMenu(sel);
+            };
+
+            this.cb_filter_hidemarked = new ToolStripMenuItem("Hide Marked Wrongly Relevant") { CheckOnClick = true };
+            this.cb_filter_onlymarked = new ToolStripMenuItem("Only Marked Wrongly Relevant") { CheckOnClick = true };
+            this.cb_filter_hidemarked.Click += this.cb_filter_masked_Click;   //same as the other filters: save and reload
+            this.cb_filter_onlymarked.Click += this.cb_filter_masked_Click;
+            this.toolStripDropDownButtonFilters.DropDownItems.Add(new ToolStripSeparator());
+            this.toolStripDropDownButtonFilters.DropDownItems.Add(this.cb_filter_hidemarked);
+            this.toolStripDropDownButtonFilters.DropDownItems.Add(this.cb_filter_onlymarked);
+
+            //People / Animals / Vehicles > Off / Any / one type, in place of the Only People / Only Animals / Only Vehicles ticks
+            //(those stay, hidden, holding whether the filter is on)
+            this.TypeFilters = new List<TypeFilter>
+            {
+                new TypeFilter("People", this.cb_filter_person, new[] { "Any", "Person", "Face" },
+                    () => AppSettings.Settings.HistoryFilterPersonType, v => AppSettings.Settings.HistoryFilterPersonType = v),
+                new TypeFilter("Animals", this.cb_filter_animal, new[] { "Any", "Dog", "Cat", "Bird", "Fox", "Deer", "Rabbit", "Squirrel", "Hedgehog", "Badger", "Horse", "Sheep", "Cow", "Pig" },
+                    () => AppSettings.Settings.HistoryFilterAnimalType, v => AppSettings.Settings.HistoryFilterAnimalType = v),
+                new TypeFilter("Vehicles", this.cb_filter_vehicle, new[] { "Any", "Car", "Truck", "Bus", "Van", "Motorcycle", "Bicycle", "Boat", "Train", "Airplane" },
+                    () => AppSettings.Settings.HistoryFilterVehicleType, v => AppSettings.Settings.HistoryFilterVehicleType = v),
+            };
+            foreach (TypeFilter tf in this.TypeFilters)
+            {
+                ToolStripMenuItem off = new ToolStripMenuItem("Off (don't filter)") { Tag = null };
+                off.Click += async (o, a) => await this.TypeFilter_Click(tf, null);
+                tf.Menu.DropDownItems.Add(off);
+                tf.Menu.DropDownItems.Add(new ToolStripSeparator());
+                foreach (string t in tf.Types)
+                {
+                    ToolStripMenuItem it = new ToolStripMenuItem(t) { Tag = t == "Any" ? "" : t };
+                    it.Click += async (o, a) => await this.TypeFilter_Click(tf, (string)((ToolStripMenuItem)o).Tag);
+                    tf.Menu.DropDownItems.Add(it);
+                }
+                this.toolStripDropDownButtonFilters.DropDownItems.Insert(this.toolStripDropDownButtonFilters.DropDownItems.IndexOf(tf.Parent), tf.Menu);
+                tf.Parent.Visible = false;
+            }
+
             using var Trace = new Trace();  //This c# 8.0 using feature will auto dispose when the function is done.
 
             //this is to log and status messages from other classes...
@@ -181,16 +249,20 @@ namespace AITool
                 this.automaticallyRefreshToolStripMenuItem.Checked = AppSettings.Settings.HistoryAutoRefresh;
                 this.storeFalseAlertsToolStripMenuItem.Checked = AppSettings.Settings.HistoryStoreFalseAlerts;
                 this.storeMaskedAlertsToolStripMenuItem.Checked = AppSettings.Settings.HistoryStoreMaskedAlerts;
+                this.storeUnknownObjectsToolStripMenuItem.Checked = AppSettings.Settings.HistoryStoreUnknownObjects;
                 this.showOnlyRelevantObjectsToolStripMenuItem.Checked = AppSettings.Settings.HistoryOnlyDisplayRelevantObjects;
                 this.restrictThresholdAtSourceToolStripMenuItem.Checked = AppSettings.Settings.HistoryRestrictMinThresholdAtSource;
                 this.mergeDuplicatePredictionsToolStripMenuItem.Checked = AppSettings.Settings.HistoryMergeDuplicatePredictions;
                 this.cb_filter_animal.Checked = AppSettings.Settings.HistoryFilterAnimals;
                 this.cb_filter_masked.Checked = AppSettings.Settings.HistoryFilterMasked;
+                this.cb_filter_hidemarked.Checked = AppSettings.Settings.HistoryFilterHideMarkedFalse;
+                this.cb_filter_onlymarked.Checked = AppSettings.Settings.HistoryFilterOnlyMarkedFalse;
                 this.cb_filter_nosuccess.Checked = AppSettings.Settings.HistoryFilterNoSuccess;
                 this.cb_filter_person.Checked = AppSettings.Settings.HistoryFilterPeople;
                 this.cb_filter_skipped.Checked = AppSettings.Settings.HistoryFilterSkipped;
                 this.cb_filter_success.Checked = AppSettings.Settings.HistoryFilterRelevant;
                 this.cb_filter_vehicle.Checked = AppSettings.Settings.HistoryFilterVehicles;
+                this.UpdateTypeMenus();
                 this.HistoryUpdateListTimer.Interval = AppSettings.Settings.TimeBetweenListRefreshsMS;
 
                 //---------------------------------------------------------------------------
@@ -218,9 +290,14 @@ namespace AITool
 
                 if (!DeepStackServerControl.IsInstalled)
                 {
-                    //remove deepstack tab if not installed
-                    //Log("Removing DeepStack tab since it not installed as a Windows app (No docker support yet)");
-                    //this.tabControl1.TabPages.Remove(this.tabControl1.TabPages[""]);
+                    //remove the DeepStack tab when the (discontinued) DeepStack Windows app isn't installed.
+                    //DeepStack-type AI servers in the AI Servers list (CodeProject.AI, NCS2 etc.) are not affected.
+                    TabPage dsTab = this.tabControl1.TabPages["tabDeepStack"];
+                    if (dsTab != null)
+                    {
+                        Log("Debug: Hiding the DeepStack tab because the DeepStack Windows app is not installed.");
+                        this.tabControl1.TabPages.Remove(dsTab);
+                    }
                 }
                 else
                 {
@@ -506,11 +583,15 @@ namespace AITool
                 !IsLoading &&
                 await HistoryDB.HasUpdates())
             {
+                //Set here and ALWAYS cleared in the finally below. Before, it was only cleared at the end
+                //of the update, so one error (or a skipped update) left it set and the History list
+                //stopped refreshing until AITool was restarted.
+                this.IsHistoryListUpdating = true;
+                try
+                {
                 // run in another thread so gui doesnt freeze
                 await Task.Run(() =>
                 {
-
-                    this.IsHistoryListUpdating = true;
 
                     Global_GUI.InvokeIFRequired(this.folv_history, () =>
                     {
@@ -561,13 +642,20 @@ namespace AITool
 
                         this.LastListUpdate = DateTime.Now;
 
-                        this.IsHistoryListUpdating = false;
-
                         //UpdateToolstrip("");
 
                     });
 
                 });
+                }
+                catch (Exception ex)
+                {
+                    Log("Error: History list update failed: " + ex.Msg());
+                }
+                finally
+                {
+                    this.IsHistoryListUpdating = false;
+                }
 
             }
             else
@@ -641,8 +729,9 @@ namespace AITool
                 {
                     bool StoreMasked = hist.Success || !hist.WasMasked || (hist.WasMasked && AppSettings.Settings.HistoryStoreMaskedAlerts);
                     bool StoreFalse = hist.Success || !(hist.Detections.IndexOf("false alert", StringComparison.OrdinalIgnoreCase) >= 0) || (hist.Detections.IndexOf("false alert", StringComparison.OrdinalIgnoreCase) >= 0 && AppSettings.Settings.HistoryStoreFalseAlerts);
+                    bool StoreUnknown = hist.Success || AppSettings.Settings.HistoryStoreUnknownObjects || !OnlyUnknownObjects(hist);
                     bool Save = true;
-                    if (!StoreMasked || !StoreFalse)
+                    if (!StoreMasked || !StoreFalse || !StoreUnknown)
                         Save = false;
 
                     if (Save)
@@ -651,7 +740,7 @@ namespace AITool
                     }
                     else
                     {
-                        Log($"debug: Not storing item in db - StoreMasked={StoreMasked}, StoreFalse={StoreFalse}: {hist.Detections}");
+                        Log($"debug: Not storing item in db - StoreMasked={StoreMasked}, StoreFalse={StoreFalse}, StoreUnknown={StoreUnknown}: {hist.Detections}");
                     }
                 }
 
@@ -1094,7 +1183,7 @@ namespace AITool
             {
                 if (this.tabControl1.SelectedIndex == 1)
                 {
-                    this.UpdatePieChart(); this.UpdateTimeline(); this.UpdateConfidenceChart();
+                    this.UpdatePieChart(); _ = this.RefreshStatsChartsAsync(true);
                 }
                 else if (this.tabControl1.SelectedIndex == 2)
                 {
@@ -1226,270 +1315,539 @@ namespace AITool
 
         }
 
-        //update timeline
+        //=====================================================================================
+        // Stats tab graphs (timeline + confidence frequencies).
+        // Both are now filled from ONE read of the history, done on a background thread, so the
+        // window doesn't freeze ("Not Responding"). After each processed image they refresh at most
+        // every 10 seconds; switching tab, choosing a camera or Reset Stats refresh straight away.
+        // Only the chosen camera's own history is counted (exact name, so "Gate" no longer includes
+        // "Gate-Close" etc.), and only history since that camera's last "Reset Stats".
+        //=====================================================================================
+        private class StatsChartData
+        {
+            public int[] All = new int[48];        //every int is one half hour (0 = 0:00-0:30, 1 = 0:30-1:00, ...)
+            public int[] Falses = new int[48];
+            public int[] Irrelevant = new int[48];
+            public int[] Relevant = new int[48];
+            public int[] Skipped = new int[48];
+            public int[] Green = new int[101];     //confidence 0-100% of relevant detections
+            public int[] Orange = new int[101];    //confidence 0-100% of irrelevant detections
+        }
+
+        private bool _statsRefreshing = false;
+        private bool _statsRefreshPending = false;
+        private DateTime _statsLastRefresh = DateTime.MinValue;
+
+        //kept so existing callers still work: refreshes both graphs (throttled)
         public void UpdateTimeline()
         {
+            _ = this.RefreshStatsChartsAsync(false);
+        }
 
-            if (this.tabControl1.SelectedIndex != 1 || !this.Visible || this.WindowState == FormWindowState.Minimized || string.IsNullOrEmpty(this.comboBox1.Text))
+        //both graphs are now filled together by RefreshStatsChartsAsync
+        public void UpdateConfidenceChart()
+        {
+        }
+
+        public async Task RefreshStatsChartsAsync(bool force)
+        {
+            if (IsClosing || this.tabControl1.SelectedIndex != 1 || !this.Visible || this.WindowState == FormWindowState.Minimized || string.IsNullOrEmpty(this.comboBox1.Text))
                 return;
 
-            Log("Debug: Loading time line from history database ...");
+            if (this._statsRefreshing)
+            {
+                if (force)
+                    this._statsRefreshPending = true;   //run again when the current refresh finishes
+                return;
+            }
 
-            //clear previous values
-            this.timeline.Series[0].Points.Clear();
-            this.timeline.Series[1].Points.Clear();
-            this.timeline.Series[2].Points.Clear();
-            this.timeline.Series[3].Points.Clear();
-            this.timeline.Series[4].Points.Clear();
+            if (!force && (DateTime.Now - this._statsLastRefresh).TotalSeconds < 10)
+                return;
 
-            Stopwatch SW = Stopwatch.StartNew();
-
+            this._statsRefreshing = true;
             try
             {
-                List<History> result = HistoryDB.GetAllValues();
+                string camName = this.comboBox1.Text.Trim();
+                bool allCams = string.Equals(camName, "All Cameras", StringComparison.OrdinalIgnoreCase);
 
-                if (!string.Equals(this.comboBox1.Text.Trim(), "All Cameras", StringComparison.OrdinalIgnoreCase)) //all cameras selected
+                Dictionary<string, DateTime> resetTimes = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+                foreach (Camera cam in AppSettings.Settings.CameraList)
                 {
-                    result = result.Where(hist => hist.Camera.StartsWith(this.comboBox1.Text.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+                    if (cam != null && !string.IsNullOrEmpty(cam.Name))
+                        resetTimes[cam.Name.Trim()] = cam.StatsResetTime;
                 }
 
-                //every int represents the number of ai calls in successive half hours (p.e. relevant[0] is 0:00-0:30 o'clock, relevant[1] is 0:30-1:00 o'clock) 
-                int[] all = new int[48];
-                int[] falses = new int[48];
-                int[] irrelevant = new int[48];
-                int[] relevant = new int[48];
-                int[] skipped = new int[48];
+                Log("Debug: Loading stats graphs from history database ...");
+                StatsChartData data = await Task.Run(() => ComputeStatsChartData(camName, allCams, resetTimes));
 
-                //fill arrays with amount of calls/half hour
-                foreach (History hist in result)
-                {               //example of time column entry: 23.08.19, 18:31:09
-                                //get hour
-                    int hour = hist.Date.Hour;
+                if (IsClosing)
+                    return;
 
-                    //get minute
-                    int minute = hist.Date.Minute;
-
-                    int halfhour; //stores the half hour in which the alert occurred
-
-                    //add +1 to counter for corresponding half-hour
-                    if (minute >= 30) //if alert occurred after half o clock
-                    {
-                        halfhour = hour * 2 + 1;
-                    }
-                    else //if alert occured before half o clock
-                    {
-                        halfhour = hour * 2;
-                    }
-
-                    //if detection was successful
-                    if (hist.Success)
-                    {
-                        relevant[halfhour]++;
-                    }
-                    //if it was a false alert
-                    else if (string.Equals(hist.Detections, "false alert", StringComparison.OrdinalIgnoreCase))
-                    {
-                        falses[halfhour]++;
-                    }
-                    //if something irrelevant was detected
-                    else
-                    {
-                        irrelevant[halfhour]++;
-                    }
-
-                    if (hist.WasSkipped)
-                        skipped[halfhour]++;
-
-                    all[halfhour]++;
-                }
-
-                //add to graph "all":
-
-                /*the graph will have a gap at the end and at the beginning if we don'f specify a value
-                * with an x value outside the visible area at the end and before the first visible point. 
-                * So the first point is at -0.25 and has the value of the last visible point and the 
-                * last point is at 24.25 and has the value of the first visible point. */
-
-                this.timeline.Series[0].Points.AddXY(-0.25, all[47]); // beginning point with value of last visible point
-
-                //and now add all visible points 
-                double x = 0.25;
-                foreach (int halfhour in all)
-                {
-                    int index = this.timeline.Series[0].Points.AddXY(x, halfhour);
-                    x = x + 0.5;
-                }
-
-                this.timeline.Series[0].Points.AddXY(24.25, all[0]); // finally add last point with value of first visible point
-
-                //add to graph "falses":
-
-                this.timeline.Series[1].Points.AddXY(-0.25, falses[47]); // beginning point with value of last visible point
-                                                                         //and now add all visible points 
-                x = 0.25;
-                foreach (int halfhour in falses)
-                {
-                    int index = this.timeline.Series[1].Points.AddXY(x, halfhour);
-                    x = x + 0.5;
-                }
-                this.timeline.Series[1].Points.AddXY(24.25, falses[0]); // finally add last point with value of first visible point
-
-                //add to graph "irrelevant":
-
-                this.timeline.Series[2].Points.AddXY(-0.25, irrelevant[47]); // beginning point with value of last visible point
-                                                                             //and now add all visible points 
-                x = 0.25;
-                foreach (int halfhour in irrelevant)
-                {
-                    int index = this.timeline.Series[2].Points.AddXY(x, halfhour);
-                    x = x + 0.5;
-                }
-                this.timeline.Series[2].Points.AddXY(24.25, irrelevant[0]); // finally add last point with value of first visible point
-
-                //add to graph "relevant":
-
-                this.timeline.Series[3].Points.AddXY(-0.25, relevant[47]); // beginning point with value of last visible point
-                                                                           //and now add all visible points 
-                x = 0.25;
-                foreach (int halfhour in relevant)
-                {
-                    int index = this.timeline.Series[3].Points.AddXY(x, halfhour);
-                    x = x + 0.5;
-                }
-                this.timeline.Series[3].Points.AddXY(24.25, relevant[0]); // finally add last point with value of first visible point
-
-
-                //add to graph "skipped":
-
-                this.timeline.Series[4].Points.AddXY(-0.25, skipped[47]); // beginning point with value of last visible point
-                                                                          //and now add all visible points 
-                x = 0.25;
-                foreach (int halfhour in skipped)
-                {
-                    int index = this.timeline.Series[4].Points.AddXY(x, halfhour);
-                    x = x + 0.5;
-                }
-                this.timeline.Series[4].Points.AddXY(24.25, skipped[0]); // finally add last point with value of first visible point
-
-
-
+                this.FillTimeline(data);
+                this.FillConfidenceChart(data);
+                this._statsLastRefresh = DateTime.Now;
             }
             catch (Exception ex)
             {
-
                 Log("Error: " + ex.Msg());
             }
+            finally
+            {
+                this._statsRefreshing = false;
+            }
 
-
-
-
+            if (this._statsRefreshPending)
+            {
+                this._statsRefreshPending = false;
+                await this.RefreshStatsChartsAsync(true);
+            }
         }
 
-        //update confidence_frequency chart
-        public void UpdateConfidenceChart()
+        private static StatsChartData ComputeStatsChartData(string camName, bool allCams, Dictionary<string, DateTime> resetTimes)
         {
+            StatsChartData d = new StatsChartData();
 
-            if (this.tabControl1.SelectedIndex != 1 || !this.Visible || this.WindowState == FormWindowState.Minimized || string.IsNullOrEmpty(this.comboBox1.Text))
-                return;
+            foreach (History hist in HistoryDB.GetAllValues())
+            {
+                if (hist == null)
+                    continue;
 
+                string histCam = (hist.Camera ?? "").Trim();
 
-            Log("Debug: Loading confidence-frequency chart from history database ...");
+                if (!allCams && !string.Equals(histCam, camName, StringComparison.OrdinalIgnoreCase))
+                    continue;
 
-            //clear previous values
+                if (resetTimes.TryGetValue(histCam, out DateTime resetTime) && hist.Date < resetTime)
+                    continue;   //from before this camera's last "Reset Stats"
+
+                //---- timeline ----
+                int halfhour = hist.Date.Hour * 2 + (hist.Date.Minute >= 30 ? 1 : 0);
+
+                if (hist.MarkedFalse)
+                {
+                    //marked as wrongly relevant: counts as a false alert, and is left out of the confidence graph
+                    d.Falses[halfhour]++;
+                    d.All[halfhour]++;
+                    continue;
+                }
+
+                if (hist.Success)
+                    d.Relevant[halfhour]++;
+                else if (string.Equals(hist.Detections, "false alert", StringComparison.OrdinalIgnoreCase))
+                    d.Falses[halfhour]++;
+                else
+                    d.Irrelevant[halfhour]++;
+
+                if (hist.WasSkipped)
+                    d.Skipped[halfhour]++;
+
+                d.All[halfhour]++;
+
+                //---- confidence frequencies ----
+                //example of detections column entry: "person (41%); person (97%);" or "masked: person (41%); person (97%);"
+                string detections_column = hist.Detections ?? "";
+                if (detections_column.Contains(':'))
+                {
+                    detections_column = detections_column.Split(':')[1];
+                    foreach (string detection in detections_column.Split(';'))
+                    {
+                        int x_value = Global.GetNumberInt(detection);  // gets a number anywhere in the string
+
+                        //fix temp bug from earlier where whole number percentages were multiplied by 100 when they shouldnt have been.
+                        if (x_value > 500)
+                            x_value = x_value / 100;
+
+                        if (x_value > 0 && x_value <= d.Orange.Length - 1)
+                            d.Orange[x_value]++;
+                    }
+                }
+                else
+                {
+                    foreach (string detection in detections_column.Split(';'))
+                    {
+                        int x_value = Global.GetNumberInt(detection);  // gets first number anywhere in the string
+                        if (x_value > 0 && x_value <= d.Green.Length - 1)
+                            d.Green[x_value]++;
+                    }
+                }
+            }
+
+            return d;
+        }
+
+        private void FillTimeline(StatsChartData d)
+        {
+            int[][] series = { d.All, d.Falses, d.Irrelevant, d.Relevant, d.Skipped };
+
+            for (int s = 0; s < series.Length; s++)
+            {
+                int[] values = series[s];
+                this.timeline.Series[s].Points.Clear();
+
+                /*the graph would have a gap at each end, so the first point is at -0.25 with the value of the
+                * last visible point, and the last point is at 24.25 with the value of the first visible point. */
+                this.timeline.Series[s].Points.AddXY(-0.25, values[47]);
+                double x = 0.25;
+                foreach (int halfhour in values)
+                {
+                    this.timeline.Series[s].Points.AddXY(x, halfhour);
+                    x = x + 0.5;
+                }
+                this.timeline.Series[s].Points.AddXY(24.25, values[0]);
+            }
+        }
+
+        private void FillConfidenceChart(StatsChartData d)
+        {
             this.chart_confidence.Series[0].Points.Clear();
             this.chart_confidence.Series[1].Points.Clear();
 
+            for (int i = 0; i < d.Green.Length; i++)
+                this.chart_confidence.Series[1].Points.AddXY(i, d.Green[i]);
 
-            Stopwatch SW = Stopwatch.StartNew();
+            for (int i = 0; i < d.Orange.Length; i++)
+                this.chart_confidence.Series[0].Points.AddXY(i, d.Orange[i]);
+        }
 
-            try
+
+        //=====================================================================================
+        // "Mark as Wrongly Relevant" (History right-click menu)
+        //=====================================================================================
+        private ToolStripMenuItem menuMarkFalse;
+        private ToolStripMenuItem cb_filter_hidemarked;
+        private ToolStripMenuItem cb_filter_onlymarked;
+
+        private List<History> SelectedHistoryItems()
+        {
+            List<History> ret = new List<History>();
+            if (this.folv_history.SelectedObjects != null)
+                foreach (object o in this.folv_history.SelectedObjects)
+                    if (o is History h)
+                        ret.Add(h);
+            return ret;
+        }
+
+        private async void menuMarkFalse_Click(object sender, EventArgs e)
+        {
+            if (sender == this.menuMarkFalse && this.menuMarkFalse.HasDropDownItems)
+                return;   //a picture with more than one relevant object: the choice is made in the sub-menu
+
+            List<History> sel = this.SelectedHistoryItems();
+            if (sel.Count == 0)
+                return;
+
+            bool mark = !sel.All(h => h.MarkedFalse);   //all marked already = unmark them
+            List<History> changed = new List<History>();
+
+            foreach (History hist in sel)
             {
-                List<History> result = HistoryDB.GetAllValues();
+                if (hist.MarkedFalse == mark)
+                    continue;
 
-                if (!string.Equals(this.comboBox1.Text.Trim(), "All Cameras", StringComparison.OrdinalIgnoreCase)) //all cameras selected
+                string oldObjects = hist.MarkedFalseObjects;
+                hist.MarkedFalse = mark;
+                hist.MarkedFalseObjects = "";   //the whole picture marked (or unmarked) replaces single object marks
+                if (!HistoryDB.UpdateHistoryItem(hist))
                 {
-                    result = result.Where(hist => hist.Camera.StartsWith(this.comboBox1.Text.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+                    hist.MarkedFalse = !mark;
+                    hist.MarkedFalseObjects = oldObjects;
+                    continue;
                 }
+                changed.Add(hist);
 
-                //this array stores the Absolute frequencies of all possible confidence values (0%-100%)
-                int[] green_values = new int[101];
-                int[] orange_values = new int[101];
-
-                //fill array with frequencies
-                foreach (History hist in result)
+                //Input Rates counters: move it between Alerts and False Alerts
+                Camera cam = AITOOL.GetCamera(hist.Camera);
+                if (cam != null && hist.Success)
                 {
-                    //example of detections column entry: "person (41%); person (97%);" or "masked: person (41%); person (97%);"
-                    string detections_column = hist.Detections;
-                    if (detections_column.Contains(':'))
+                    if (mark)
                     {
-                        detections_column = detections_column.Split(':')[1];
-
-                        string[] detections = detections_column.Split(';');
-
-                        //write the confidence of every detection into the green_values string
-                        foreach (string detection in detections)
-                        {
-                            int x_value = Global.GetNumberInt(detection);  // gets a number anywhere in the string
-
-                            //fix temp bug from earlier where whole number percentages were multiplied by 100 when they shouldnt have been.
-                            if (x_value > 500)
-                                x_value = x_value / 100;
-
-                            if (x_value > 0 && x_value <= orange_values.Count() - 1)
-                            {
-                                //example: -> "person (41%)"
-                                //Int32.TryParse(detection.Split('(')[1].Split('%')[0], out int x_value); //example: -> "41"
-                                orange_values[x_value]++;
-                            }
-                        }
+                        cam.stats_alerts = Math.Max(0, cam.stats_alerts - 1);
+                        cam.stats_false_alerts++;
                     }
                     else
                     {
-                        string[] detections = detections_column.Split(';');
+                        cam.stats_alerts++;
+                        cam.stats_false_alerts = Math.Max(0, cam.stats_false_alerts - 1);
+                    }
+                }
+            }
 
-                        //write the confidence of every detection into the green_values string
-                        foreach (string detection in detections)
+            if (changed.Count == 0)
+                return;
+
+            Log($"{(mark ? "Marked" : "Unmarked")} {changed.Count} history image(s) as wrongly relevant.");
+            this.UpdateMarkedFalseList(changed, mark);
+            this.folv_history.RefreshObjects(changed);
+
+            //Rebuild the size stats of the objects involved, from History, leaving out marked images
+            try
+            {
+                await Task.Run(() => RebuildSizeStatsFromHistory(changed));
+            }
+            catch (Exception ex)
+            {
+                Log($"Error: Rebuilding size stats: {ex.Msg()}");
+            }
+
+            AppSettings.SaveAsync(true);
+            this.UpdatePieChart();
+            _ = this.RefreshStatsChartsAsync(true);
+        }
+
+        //---------------- Marking single objects ----------------
+        //A picture with more than one relevant object (e.g. a real Person and a wrong Car): "Mark as Wrongly Relevant"
+        //becomes a sub-menu, so just the wrong object can be marked. Then the picture is still a real alert, and only the
+        //marked object is left out of the size stats. Marking every relevant object = the whole picture is marked.
+
+        private static List<int> RelevantIndexes(History hist)
+        {
+            List<int> ret = new List<int>();
+            List<ClsPrediction> preds = hist.Predictions();
+            for (int i = 0; i < preds.Count; i++)
+                if (preds[i].Result == ResultType.Relevant)
+                    ret.Add(i);
+            return ret;
+        }
+
+        private void BuildMarkObjectsMenu(List<History> sel)
+        {
+            this.menuMarkFalse.DropDownItems.Clear();
+            if (sel.Count != 1)
+                return;
+
+            History hist = sel[0];
+            List<ClsPrediction> preds = hist.Predictions();
+            List<int> rel = RelevantIndexes(hist);
+            if (rel.Count < 2)
+                return;
+
+            this.menuMarkFalse.Text = "Mark as Wrongly Relevant";
+            ToolStripMenuItem whole = new ToolStripMenuItem("Whole picture") { Checked = hist.MarkedFalse };
+            whole.Click += this.menuMarkFalse_Click;
+            this.menuMarkFalse.DropDownItems.Add(whole);
+            this.menuMarkFalse.DropDownItems.Add(new ToolStripSeparator());
+            this.menuMarkFalse.DropDownItems.Add(new ToolStripMenuItem("Just this object (ticked = marked as wrong):") { Enabled = false });
+
+            foreach (int i in rel)
+            {
+                ClsPrediction p = preds[i];
+                int idx = i;
+                ToolStripMenuItem item = new ToolStripMenuItem($"{p.Label}  {Math.Round(p.Confidence)}%,  {Math.Round(p.PercentOfImage, 2)}% of picture,  {WhereInPicture(p)}")
+                {
+                    Checked = hist.IsObjectMarkedFalse(i)
+                };
+                item.Click += (o, a) => this.ToggleObjectMark(hist, idx);
+                this.menuMarkFalse.DropDownItems.Add(item);
+            }
+        }
+
+        //e.g. "top left", "middle", "bottom right": tells two objects of the same kind apart
+        private static string WhereInPicture(ClsPrediction p)
+        {
+            if (p.ImageWidth <= 0 || p.ImageHeight <= 0)
+                return "";
+            double x = (p.XMin + p.XMax) / 2 / p.ImageWidth;
+            double y = (p.YMin + p.YMax) / 2 / p.ImageHeight;
+            string v = y < 0.34 ? "top" : y > 0.66 ? "bottom" : "middle";
+            string h = x < 0.34 ? "left" : x > 0.66 ? "right" : "";
+            return v == "middle" && h != "" ? h : (v + " " + h).Trim();
+        }
+
+        //Input Rates counters: move a relevant picture between Alerts and False Alerts
+        private static void MoveAlertCount(History hist, bool toFalse)
+        {
+            Camera cam = AITOOL.GetCamera(hist.Camera);
+            if (cam == null || !hist.Success)
+                return;
+            if (toFalse)
+            {
+                cam.stats_alerts = Math.Max(0, cam.stats_alerts - 1);
+                cam.stats_false_alerts++;
+            }
+            else
+            {
+                cam.stats_alerts++;
+                cam.stats_false_alerts = Math.Max(0, cam.stats_false_alerts - 1);
+            }
+        }
+
+        private async void ToggleObjectMark(History hist, int index)
+        {
+            List<int> rel = RelevantIndexes(hist);
+            bool wasWhole = hist.MarkedFalse;
+            string oldObjects = hist.MarkedFalseObjects;
+
+            //the whole picture marked = every relevant object marked
+            HashSet<int> set = wasWhole ? new HashSet<int>(rel) : hist.MarkedObjectIndexes();
+            bool nowMarked = !set.Contains(index);
+            if (nowMarked)
+                set.Add(index);
+            else
+                set.Remove(index);
+
+            bool whole = rel.Count > 0 && rel.All(set.Contains);
+            hist.MarkedFalse = whole;
+            hist.MarkedFalseObjects = whole ? "" : string.Join(",", set.OrderBy(i => i));
+            if (!HistoryDB.UpdateHistoryItem(hist))
+            {
+                hist.MarkedFalse = wasWhole;
+                hist.MarkedFalseObjects = oldObjects;
+                return;
+            }
+            if (whole != wasWhole)
+                MoveAlertCount(hist, whole);
+
+            List<ClsPrediction> preds = hist.Predictions();
+            string label = index < preds.Count ? preds[index].Label : $"object {index + 1}";
+            Log($"{(nowMarked ? "Marked" : "Unmarked")} '{label}' as wrongly relevant in {Path.GetFileName(hist.Filename)}" +
+                (whole ? " (every relevant object is now marked, so the whole picture is)." : "."));
+
+            List<History> changed = new List<History> { hist };
+            this.UpdateMarkedFalseList(changed, true);
+            this.folv_history.RefreshObjects(changed);
+
+            try
+            {
+                await Task.Run(() => RebuildSizeStatsFromHistory(changed));
+            }
+            catch (Exception ex)
+            {
+                Log($"Error: Rebuilding size stats: {ex.Msg()}");
+            }
+
+            AppSettings.SaveAsync(true);
+            this.UpdatePieChart();
+            _ = this.RefreshStatsChartsAsync(true);
+        }
+
+        //Rebuilds smallest / average / largest size of the objects in the changed images, per camera (main list),
+        //from History, leaving out images marked as wrongly relevant and anything before the last "Reset Size Stats".
+        private static void RebuildSizeStatsFromHistory(List<History> changed)
+        {
+            List<History> all = HistoryDB.GetAllValues();
+
+            foreach (IGrouping<string, History> camGroup in changed.GroupBy(h => (h.Camera ?? "").Trim(), StringComparer.OrdinalIgnoreCase))
+            {
+                Camera cam = AITOOL.GetCamera(camGroup.Key);
+                if (cam == null || cam.DefaultTriggeringObjects == null)
+                    continue;
+                ClsRelevantObjectManager rom = cam.DefaultTriggeringObjects;
+
+                //which objects were in the changed images
+                HashSet<string> labels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (History h in camGroup)
+                    foreach (ClsPrediction p in h.Predictions())
+                        if (!string.IsNullOrEmpty(p.Label))
+                            labels.Add(p.Label.Trim());
+
+                Dictionary<ClsRelevantObject, List<KeyValuePair<DateTime, decimal>>> pct = new Dictionary<ClsRelevantObject, List<KeyValuePair<DateTime, decimal>>>();
+                Dictionary<ClsRelevantObject, List<KeyValuePair<DateTime, decimal>>> wid = new Dictionary<ClsRelevantObject, List<KeyValuePair<DateTime, decimal>>>();
+                Dictionary<ClsRelevantObject, List<KeyValuePair<DateTime, decimal>>> hei = new Dictionary<ClsRelevantObject, List<KeyValuePair<DateTime, decimal>>>();
+                Dictionary<ClsRelevantObject, List<string>> fil = new Dictionary<ClsRelevantObject, List<string>>();
+                foreach (ClsRelevantObject ro in rom.ObjectList)
+                {
+                    if (ro != null && labels.Contains((ro.Name ?? "").Trim()))
+                    {
+                        pct[ro] = new List<KeyValuePair<DateTime, decimal>>();
+                        wid[ro] = new List<KeyValuePair<DateTime, decimal>>();
+                        hei[ro] = new List<KeyValuePair<DateTime, decimal>>();
+                        fil[ro] = new List<string>();
+                    }
+                }
+                if (pct.Count == 0)
+                    continue;
+
+                foreach (History h in all.Where(x => !x.MarkedFalse && string.Equals((x.Camera ?? "").Trim(), camGroup.Key, StringComparison.OrdinalIgnoreCase)).OrderBy(x => x.Date))
+                {
+                    List<ClsPrediction> hpreds = h.Predictions();
+                    for (int pi = 0; pi < hpreds.Count; pi++)
+                    {
+                        ClsPrediction p = hpreds[pi];
+                        if (h.IsObjectMarkedFalse(pi))
+                            continue;   //this object was marked as wrongly relevant
+
+                        if (p.Result == ResultType.DynamicMasked || p.Result == ResultType.StaticMasked || p.Result == ResultType.ImageMasked)
+                            continue;   //masked detections don't count towards the size figures
+
+                        List<ClsRelevantObject> entries = pct.Keys.Where(o => (o.Name ?? "").Trim().Equals((p.Label ?? "").Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+                        if (entries.Count == 0)
+                            continue;
+
+                        //the entry that was in use at that time (day/night versions), as AITool does
+                        ClsRelevantObject ro = entries.FirstOrDefault(o => o.Enabled && Global.IsTimeBetween(h.Date, o.ActiveTimeRange))
+                                               ?? entries.FirstOrDefault(o => o.Enabled) ?? entries[0];
+
+                        if (h.Date < ro.PercentSizeStats.ResetTime)
+                            continue;   //from before the last "Reset Size Stats"
+
+                        if (p.Confidence == 0 || p.Confidence.Round() >= ro.Threshold_lower)
                         {
-                            int x_value = Global.GetNumberInt(detection);  // gets first number anywhere in the string - TODO: May not be correct
-                            if (x_value > 0 && x_value <= green_values.Count() - 1)
-                            {
-                                //example: -> "person (41%)"
-                                //Int32.TryParse(detection.Split('(')[1].Split('%')[0], out int x_value); //example: -> "41"
-                                green_values[x_value]++;
-                            }
+                            pct[ro].Add(new KeyValuePair<DateTime, decimal>(h.Date, Convert.ToDecimal(p.PercentOfImage)));
+                            wid[ro].Add(new KeyValuePair<DateTime, decimal>(h.Date, Convert.ToDecimal(p.RectWidth)));
+                            hei[ro].Add(new KeyValuePair<DateTime, decimal>(h.Date, Convert.ToDecimal(p.RectHeight)));
+                            fil[ro].Add(h.Filename);
                         }
                     }
                 }
 
-
-                //write green series in chart
-                int i = 0;
-                foreach (int y_value in green_values)
+                foreach (ClsRelevantObject ro in pct.Keys)
                 {
-                    this.chart_confidence.Series[1].Points.AddXY(i, y_value);
-                    i++;
+                    ro.PercentSizeStats.RebuildFrom(pct[ro], fil[ro]);
+                    SizeRecords.Keep(ro.PercentSizeStats.MaxFile);
+                    SizeRecords.Keep(ro.PercentSizeStats.MinFile);
+                    ro.WidthStats.RebuildFrom(wid[ro]);
+                    ro.HeightStats.RebuildFrom(hei[ro]);
+                    Log($"Debug: Rebuilt size stats for {cam.Name} / {ro.Name} from {pct[ro].Count} History detections (marked images left out).");
+                }
+            }
+        }
+
+        //Keeps MarkedFalseAlerts.csv (in the settings folder) in step: one line per relevant object in each marked image
+        private void UpdateMarkedFalseList(List<History> changed, bool mark)
+        {
+            try
+            {
+                string folder = Path.GetDirectoryName(AppSettings.Settings.SettingsFileName);
+                if (string.IsNullOrEmpty(folder))
+                    return;
+                string file = Path.Combine(folder, "MarkedFalseAlerts.csv");
+                string header = "\"MarkedOn\",\"ImageTime\",\"Camera\",\"Object\",\"Confidence\",\"PercentOfImage\",\"Width\",\"Height\",\"Detections\",\"Filename\"";
+
+                List<string> lines = File.Exists(file) ? File.ReadAllLines(file).ToList() : new List<string>();
+                if (lines.Count == 0 || lines[0] != header)
+                    lines.Insert(0, header);
+
+                foreach (History h in changed)
+                {
+                    string fnField = Q(h.Filename);
+                    lines.RemoveAll(l => l.EndsWith("," + fnField, StringComparison.OrdinalIgnoreCase));   //no duplicates; unmark removes
+
+                    if (!h.MarkedFalse && !h.HasMarkedObjects)
+                        continue;   //unmarked
+
+                    //the whole picture: every relevant object. Single objects marked: just those.
+                    List<ClsPrediction> all = h.Predictions();
+                    List<ClsPrediction> preds = all.Where((p, i) => p.Result == ResultType.Relevant && h.IsObjectMarkedFalse(i)).ToList();
+                    if (preds.Count == 0 && h.MarkedFalse)
+                        lines.Add(string.Join(",", Q(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")), Q(h.Date.ToString("yyyy-MM-dd HH:mm:ss")), Q(h.Camera), Q(""), Q(""), Q(""), Q(""), Q(""), Q(h.Detections), fnField));
+                    foreach (ClsPrediction p in preds)
+                        lines.Add(string.Join(",", Q(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")), Q(h.Date.ToString("yyyy-MM-dd HH:mm:ss")), Q(h.Camera), Q(p.Label),
+                            Q(Math.Round(p.Confidence, 1).ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                            Q(Math.Round(p.PercentOfImage, 2).ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                            Q(Math.Round(p.RectWidth).ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                            Q(Math.Round(p.RectHeight).ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                            Q(h.Detections), fnField));
                 }
 
-                //write orange series in chart
-                i = 0;
-                foreach (int y_value in orange_values)
-                {
-                    this.chart_confidence.Series[0].Points.AddXY(i, y_value);
-                    i++;
-                }
-
-
-
+                File.WriteAllLines(file, lines);
             }
             catch (Exception ex)
             {
-
-                Log("Error: " + ex.Msg());
+                Log($"Error: Could not update MarkedFalseAlerts.csv: {ex.Msg()}");
             }
 
-
+            static string Q(string s) => "\"" + (s ?? "").Replace("\"", "\"\"") + "\"";
         }
-
 
         private void showHideMask()
         {
@@ -1515,6 +1873,10 @@ namespace AITool
                         this.pictureBox1.Image = null; //if file does not exist, empty mask overlay (from possible overlays of previous images)
                     }
 
+                }
+                else
+                {
+                    this.pictureBox1.Image = null; //nothing selected: don't leave the previous camera's mask on screen
                 }
 
             }
@@ -2080,7 +2442,9 @@ namespace AITool
                             if (FilterChanged)
                             {
 
-                                if (this.comboBox_filter_camera.Text != "All Cameras" || this.cb_filter_animal.Checked || this.cb_filter_nosuccess.Checked || this.cb_filter_person.Checked || this.cb_filter_success.Checked || this.cb_filter_vehicle.Checked || this.cb_filter_skipped.Checked)
+                                //(Only Masked and the Marked filters were missing here, so on their own they didn't filter)
+                                if (this.comboBox_filter_camera.Text != "All Cameras" || this.cb_filter_animal.Checked || this.cb_filter_nosuccess.Checked || this.cb_filter_person.Checked || this.cb_filter_success.Checked || this.cb_filter_vehicle.Checked || this.cb_filter_skipped.Checked
+                                    || this.cb_filter_masked.Checked || (this.cb_filter_hidemarked != null && this.cb_filter_hidemarked.Checked) || (this.cb_filter_onlymarked != null && this.cb_filter_onlymarked.Checked))
                                 {
                                     //filter
                                     this.folv_history.ModelFilter = new BrightIdeasSoftware.ModelFilter((object x) =>
@@ -2172,7 +2536,18 @@ namespace AITool
             if (!hist.IsVehicle && this.cb_filter_vehicle.Checked)
                 ret = false;
 
+            if (ret && this.TypeFilters != null)
+                foreach (TypeFilter tf in this.TypeFilters)
+                    if (tf.Parent.Checked && !string.IsNullOrEmpty(tf.Get()) && !IsObjectType(hist, tf.Get()))
+                        ret = false;
+
             if (!hist.IsAnimal && this.cb_filter_animal.Checked)
+                ret = false;
+
+            if (hist.MarkedFalse && this.cb_filter_hidemarked != null && this.cb_filter_hidemarked.Checked)
+                ret = false;
+
+            if (!hist.MarkedFalse && !hist.HasMarkedObjects && this.cb_filter_onlymarked != null && this.cb_filter_onlymarked.Checked)
                 ret = false;
 
             bool CameraValid = ((string.Equals(this.comboBox_filter_camera.Text.Trim(), "All Cameras", StringComparison.OrdinalIgnoreCase)) || string.Equals(hist.Camera.Trim(), this.comboBox_filter_camera.Text.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -3192,16 +3567,22 @@ namespace AITool
 
                 if (!e.Cancel)
                 {
+                    IsClosing = true;   //stop timers writing shutdown checkpoints while we close
 
                     if (!Restart)
-                        Global_GUI.SaveWindowState(this);
+                    {
+                        try
+                        { Global_GUI.SaveWindowState(this); }
+                        catch (Exception ex)
+                        { Log($"Error: Could not save window state during shutdown: {ex.Message}"); }
+                    }
 
-                    AppSettings.SaveAsync(true);  //save settings in any case
+                    //save settings in any case, and WAIT for the save to finish.
+                    //The settings file can be tens of MB; exiting mid-write truncates it.
+                    SaveSettingsBeforeExit();
 
                     //if (AITOOL.DeepStackServerControl.IsInstalled && AITOOL.DeepStackServerControl.IsStarted && AppSettings.Settings.deepstack_autostart)
                     //    await AITOOL.DeepStackServerControl.StopAsync();
-
-                    IsClosing = true;
 
                     if (!AppSettings.AlreadyRunning)
                         Global.SaveRegSetting("LastShutdownState", "graceful shutdown");
@@ -3239,10 +3620,45 @@ namespace AITool
                 }
 
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Log($"Error: Exception during shutdown: {ex}");
+            }
 
 
 
+        }
+
+        /// <summary>
+        /// Saves settings at shutdown and waits (up to 2 minutes) for the save to complete,
+        /// including any periodic save that was already running, while keeping the UI responsive.
+        /// </summary>
+        private void SaveSettingsBeforeExit()
+        {
+            try
+            {
+                Stopwatch sw = Stopwatch.StartNew();
+
+                //let a save that is already running finish first, otherwise SaveAsync(true) just returns
+                while (AppSettings.IsSaving && sw.Elapsed.TotalSeconds < 60)
+                    Global.ResponsiveSleep(100);
+
+                Task<bool> save = AppSettings.SaveAsync(true);
+
+                while (!save.IsCompleted && sw.Elapsed.TotalSeconds < 120)
+                    Global.ResponsiveSleep(100);
+
+                if (!save.IsCompleted)
+                    Log($"Error: Settings save did not finish within {sw.Elapsed.TotalSeconds:0}s during shutdown.");
+                else if (save.IsFaulted)
+                    Log($"Error: Settings save failed during shutdown: {save.Exception?.GetBaseException().Message}");
+                else
+                    Log($"Debug: Settings saved before exit in {sw.ElapsedMilliseconds}ms (result={save.Result})");
+            }
+            catch (Exception ex)
+            {
+                Log($"Error: Saving settings during shutdown: {ex.Message}");
+            }
         }
 
         private async Task SaveDeepStackTabAsync()
@@ -4040,6 +4456,7 @@ namespace AITool
                         HistoryDB.DeleteHistoryQueue(filename);
                         this.lbl_objects.Text = "Image not found";
                         this.pictureBox1.BackgroundImage = null;
+                        this.pictureBox1.Image = null;   //also clear the mask overlay of the previous image
                     }
 
                     if (!string.IsNullOrEmpty(hist.PredictionsJSON))
@@ -4060,6 +4477,7 @@ namespace AITool
                 {
                     this.lbl_objects.Text = "No selection";
                     this.pictureBox1.BackgroundImage = null;
+                    this.pictureBox1.Image = null;   //also clear the mask overlay, or the previous camera's mask stays on screen
                     this.toolStripButtonDetails.Enabled = false;
                     this.toolStripButtonEditImageMask.Enabled = false;
                     this.toolStripButtonMaskDetails.Enabled = false;
@@ -4089,7 +4507,19 @@ namespace AITool
                 History hist = (History)e.Model;
 
                 // If SPI IsNot Nothing Then
-                if (hist.Success && !hist.HasError)
+                if (hist.MarkedFalse)
+                {
+                    //marked by the user as wrongly relevant
+                    e.Item.ForeColor = Color.DarkOrange;
+                    e.Item.Font = new Font(e.Item.Font, FontStyle.Strikeout);
+                }
+                else if (hist.HasMarkedObjects)
+                {
+                    //some objects marked as wrongly relevant, the rest is a real alert
+                    e.Item.ForeColor = Color.DarkOrange;
+                    e.Item.Font = new Font(e.Item.Font, FontStyle.Italic);
+                }
+                else if (hist.Success && !hist.HasError)
                     e.Item.ForeColor = Color.Green;
                 else if (hist.HasError)
                 {
@@ -4155,6 +4585,7 @@ namespace AITool
                     cam.stats_false_alerts = 0;
                     cam.stats_skipped_images = 0;
                     cam.stats_skipped_images_session = 0;
+                    cam.StatsResetTime = DateTime.Now;   //graphs start again from now
                 }
             }
             else
@@ -4168,6 +4599,7 @@ namespace AITool
                     cam.stats_false_alerts = 0;
                     cam.stats_skipped_images = 0;
                     cam.stats_skipped_images_session = 0;
+                    cam.StatsResetTime = DateTime.Now;   //graphs start again from now
                 }
             }
 
@@ -4182,7 +4614,7 @@ namespace AITool
 
             AppSettings.SaveAsync(true);
 
-            this.UpdatePieChart(); this.UpdateTimeline(); this.UpdateConfidenceChart();
+            this.UpdatePieChart(); _ = this.RefreshStatsChartsAsync(true);
 
             this.UpdateStats();
         }
@@ -4192,10 +4624,43 @@ namespace AITool
             await this.LoadHistoryAsync(true, AppSettings.Settings.HistoryFollow).ConfigureAwait(false);
         }
 
+        private bool ShowingLimitRepairs = false;
+
+        //Shows, in one window, any Min/Max limits that were the wrong way round and have been repaired (usually at startup)
+        private void ShowLimitRepairs()
+        {
+            if (ShowingLimitRepairs || ClsRelevantObject.LimitRepairs.IsEmpty)
+                return;
+            ShowingLimitRepairs = true;   //the timer keeps ticking while the window is open
+            try
+            {
+                List<string> lines = new List<string>();
+                while (ClsRelevantObject.LimitRepairs.TryDequeue(out string line))
+                    lines.Add("- " + line);
+
+                MessageBox.Show(this, "These limits had a Max lower than their Min, so the object could never trigger. They have been repaired - please check they're what you want:\r\n\r\n"
+                    + string.Join("\r\n", lines.Take(30))
+                    + (lines.Count > 30 ? $"\r\n... and {lines.Count - 30} more (see the Log tab: search for 'was lower than Min')." : ""),
+                    "Limits repaired", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+                AppSettings.SaveAsync(true);   //keep the repaired values
+            }
+            catch (Exception ex)
+            {
+                Log($"Error: {ex.Msg()}");
+            }
+            finally
+            {
+                ShowingLimitRepairs = false;
+            }
+        }
+
         private async void HistoryUpdateListTimer_Tick(object sender, EventArgs e)
         {
             if (IsClosing)
                 return;
+
+            this.ShowLimitRepairs();
 
             if (!AppSettings.AlreadyRunning)
                 Global.SaveRegSetting("LastShutdownState", $"checkpoint: HistoryUpdateTimer: {DateTime.Now}");
@@ -4231,7 +4696,7 @@ namespace AITool
             if (this.tabControl1.SelectedIndex == 1)
             {
 
-                this.UpdatePieChart(); this.UpdateTimeline(); this.UpdateConfidenceChart();
+                this.UpdatePieChart(); _ = this.RefreshStatsChartsAsync(true);
             }
         }
 
@@ -4250,6 +4715,8 @@ namespace AITool
         {
             AppSettings.Settings.HistoryFilterAnimals = cb_filter_animal.Checked;
             AppSettings.Settings.HistoryFilterMasked = cb_filter_masked.Checked;
+            AppSettings.Settings.HistoryFilterHideMarkedFalse = cb_filter_hidemarked.Checked;
+            AppSettings.Settings.HistoryFilterOnlyMarkedFalse = cb_filter_onlymarked.Checked;
             AppSettings.Settings.HistoryFilterNoSuccess = cb_filter_nosuccess.Checked;
             AppSettings.Settings.HistoryFilterPeople = cb_filter_person.Checked;
             AppSettings.Settings.HistoryFilterSkipped = cb_filter_skipped.Checked;
@@ -4281,6 +4748,69 @@ namespace AITool
 
         private async void cb_filter_animal_Click(object sender, EventArgs e)
         {
+            SaveFilters();
+            await this.LoadHistoryAsync(true, AppSettings.Settings.HistoryFollow).ConfigureAwait(false);
+        }
+
+        //People / Animals / Vehicles filter: Off, Any, or one type
+        private class TypeFilter
+        {
+            public readonly string Title;
+            public readonly ToolStripMenuItem Parent;   //the (hidden) Only People etc. tick: whether the filter is on
+            public readonly string[] Types;
+            public readonly Func<string> Get;
+            public readonly Action<string> Set;
+            public readonly ToolStripMenuItem Menu;
+
+            public TypeFilter(string title, ToolStripMenuItem parent, string[] types, Func<string> get, Action<string> set)
+            {
+                this.Title = title;
+                this.Parent = parent;
+                this.Types = types;
+                this.Get = () => get() ?? "";
+                this.Set = set;
+                this.Menu = new ToolStripMenuItem(title);
+            }
+        }
+        private List<TypeFilter> TypeFilters;
+
+        //Whole words, as in the filters themselves (patch 27): "Truck" includes "pickup truck", "Motorcycle" includes "motorbike"
+        private static bool IsObjectType(History hist, string type)
+        {
+            string words = type.ToLowerInvariant() switch
+            {
+                "truck" => "truck|pickup truck",
+                "motorcycle" => "motorcycle|motorbike",
+                "airplane" => "airplane|aeroplane",
+                "person" => "person|people",
+                _ => System.Text.RegularExpressions.Regex.Escape(type.ToLowerInvariant()),
+            };
+            return System.Text.RegularExpressions.Regex.IsMatch(hist.Detections ?? "", $@"\b({words})s?\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        }
+
+        private void UpdateTypeMenus()
+        {
+            if (this.TypeFilters == null)
+                return;
+            foreach (TypeFilter tf in this.TypeFilters)
+            {
+                bool on = tf.Parent.Checked;
+                string cur = tf.Get();
+                foreach (ToolStripItem i in tf.Menu.DropDownItems)
+                    if (i is ToolStripMenuItem mi)
+                        mi.Checked = mi.Tag == null ? !on : on && string.Equals((string)mi.Tag, cur, StringComparison.OrdinalIgnoreCase);
+                tf.Menu.Text = $"{tf.Title}: " + (!on ? "Off" : cur == "" ? "Any" : cur);
+                tf.Menu.Checked = on;
+            }
+        }
+
+        //type: null = Off, "" = any of this kind, otherwise one type
+        private async Task TypeFilter_Click(TypeFilter tf, string type)
+        {
+            tf.Parent.Checked = type != null;
+            if (type != null)
+                tf.Set(type);
+            this.UpdateTypeMenus();
             SaveFilters();
             await this.LoadHistoryAsync(true, AppSettings.Settings.HistoryFollow).ConfigureAwait(false);
         }
@@ -4518,6 +5048,39 @@ namespace AITool
         {
             AppSettings.Settings.HistoryStoreFalseAlerts = this.storeFalseAlertsToolStripMenuItem.Checked;
             AppSettings.SaveAsync(true);
+        }
+
+        private void storeUnknownObjectsToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            AppSettings.Settings.HistoryStoreUnknownObjects = this.storeUnknownObjectsToolStripMenuItem.Checked;
+            AppSettings.SaveAsync(true);
+        }
+
+        //True if objects were found but none of them is in the camera's own object list (e.g. only a 'Tv')
+        private static bool OnlyUnknownObjects(History hist)
+        {
+            try
+            {
+                List<ClsPrediction> preds = hist.Predictions();
+                if (preds.Count == 0)
+                    return false;   //nothing found: that's a "false alert", which has its own setting
+
+                Camera cam = AITOOL.GetCamera(hist.Camera, false);
+                if (cam?.DefaultTriggeringObjects?.ObjectList == null)
+                    return false;
+
+                foreach (ClsPrediction p in preds)
+                {
+                    string label = (p.Label ?? "").Trim();
+                    if (cam.DefaultTriggeringObjects.ObjectList.Any(o => string.Equals((o.Name ?? "").Trim(), label, StringComparison.OrdinalIgnoreCase)))
+                        return false;   //at least one object the camera knows
+                }
+                return true;
+            }
+            catch
+            {
+                return false;   //if in doubt, store it
+            }
         }
 
         private void storeMaskedAlertsToolStripMenuItem_Click(object sender, EventArgs e)
@@ -4941,7 +5504,7 @@ namespace AITool
         {
             if (System.IO.File.Exists(LogMan.GetCurrentLogFileName()))
             {
-                System.Diagnostics.Process.Start(LogMan.GetCurrentLogFileName());
+                Global.OpenWithWindows(LogMan.GetCurrentLogFileName());
                 this.lbl_errors.Text = "";
             }
             else
@@ -5333,7 +5896,7 @@ namespace AITool
 
         private void linkLabel1_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
-            Process.Start("https://docs.deepstack.cc/windows/index.html");
+            Global.OpenWithWindows("https://docs.deepstack.cc/windows/index.html");
         }
 
         private void bt_DeepstackReset_Click(object sender, EventArgs e)
@@ -5357,7 +5920,7 @@ namespace AITool
                 {
                     try
                     {
-                        Process.Start(errfile);
+                        Global.OpenWithWindows(errfile);
                     }
                     catch (Exception)
                     {
@@ -5414,7 +5977,7 @@ namespace AITool
             if (this.folv_history.SelectedObjects != null && this.folv_history.SelectedObjects.Count > 0)
             {
                 History hist = (History)this.folv_history.SelectedObjects[0];
-                Process.Start(hist.Filename);
+                Global.OpenWithWindows(hist.Filename);
 
             }
         }

@@ -12,7 +12,7 @@ namespace AITool
 
         public static double Area(this Rectangle rect)
         {
-            return rect.Width * rect.Height;
+            return (double)rect.Width * rect.Height;   //in double, so very large images can't overflow
         }
         public static double Perimeter(this Rectangle rect)
         {
@@ -34,8 +34,14 @@ namespace AITool
 
             Rectangle objIntersect = Rectangle.Intersect(rect, compareRect);
 
-            double percentage = ((objIntersect.Width * objIntersect.Height * 2) * 100) /
-                                ((compareRect.Width * compareRect.Height) + (compareRect.Width * rect.Height));
+            //Overlap = 2 x shared area / (area A + area B), as a percentage (100 = identical boxes).
+            //Fixed: the second area used compareRect.Width instead of rect.Width, and the sum was
+            //done in whole numbers, so the result was wrong for boxes of different shapes and rounded down.
+            double totalArea = ((double)compareRect.Width * compareRect.Height) + ((double)rect.Width * rect.Height);
+            if (totalArea <= 0)
+                return 0;
+
+            double percentage = ((double)objIntersect.Width * objIntersect.Height * 2 * 100) / totalArea;
 
             return percentage;
         }

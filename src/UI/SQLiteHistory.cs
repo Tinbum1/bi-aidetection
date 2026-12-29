@@ -50,6 +50,7 @@ namespace AITool
 
         public static object DBLock = new object();
 
+        //Compared using TotalHours: .Hours is only the 0-23 hours part, so with the default of 24 the regular clean never ran
         private DateTime LastCleanTime = DateTime.MinValue;
         public SQLiteHistory(string Filename, bool ReadOnly)
         {
@@ -375,6 +376,23 @@ namespace AITool
 
         }
 
+        //Saves a changed history item (e.g. marked as wrongly relevant). The in-memory list holds the same object.
+        public bool UpdateHistoryItem(History hist)
+        {
+            lock (DBLock)
+            {
+                try
+                {
+                    return this.sqlite_conn != null && this.sqlite_conn.Update(hist) == 1;
+                }
+                catch (Exception ex)
+                {
+                    Log($"Error: Could not update history item {hist?.Filename}: {ex.Msg()}");
+                    return false;
+                }
+            }
+        }
+
         public bool DeleteHistoryQueue(History hist)
         {
             //simply add to the queue
@@ -396,9 +414,64 @@ namespace AITool
 
         }
 
+        /// <summary>Moves a History entry to the kept copy of its picture (SizeRecords), so it isn't lost when the original goes.</summary>
+        private bool RepointToKeptCopy(History hist)
+        {
+            lock (DBLock)
+            {
+                try
+                {
+                    string kept = SizeRecords.KeptPath(hist.Filename);
+                    if (!File.Exists(kept) || string.Equals(kept, hist.Filename, StringComparison.OrdinalIgnoreCase))
+                        return false;
+
+                    //Already moved (the folder watcher and the History clean-up can both get here for the same picture):
+                    //just make sure the old entry is gone
+                    if (this.HistoryDic.ContainsKey(kept.ToLower()))
+                    {
+                        if (this.HistoryDic.TryRemove(hist.Filename.ToLower(), out History old))
+                        {
+                            this.sqlite_conn.Delete(old);
+                            this.RecentlyDeleted.Enqueue(old);
+                            this.LastUpdateTime = DateTime.Now;
+                        }
+                        return true;
+                    }
+
+                    History moved = hist.CloneWithFilename(kept);
+                    this.sqlite_conn.Delete(hist);
+                    this.HistoryDic.TryRemove(hist.Filename.ToLower(), out History _);
+                    this.sqlite_conn.InsertOrReplace(moved);   //in case the database already has it
+                    this.HistoryDic.TryAdd(kept.ToLower(), moved);
+                    this.RecentlyDeleted.Enqueue(hist);
+                    this.RecentlyAdded.Enqueue(moved);
+                    this.LastUpdateTime = DateTime.Now;
+                    Log($"Debug: Kept History entry for '{Path.GetFileName(hist.Filename)}' (it holds an object's largest or smallest size): now uses {kept}", hist.AIServer, hist.Camera, kept);
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    Log($"Error: Couldn't move History entry to its kept copy: {ex.Msg()}", hist.AIServer, hist.Camera, hist.Filename);
+                    return false;
+                }
+            }
+        }
+
         private bool DeleteHistoryItem(History hist)
         {
             using var Trace = new Trace();  //This c# 8.0 using feature will auto dispose when the function is done.
+
+            //A picture holding an object's largest/smallest size was deleted (e.g. by Blue Iris): keep its entry, on the kept copy
+            try
+            {
+                if (!SizeRecords.IsKeptCopy(hist.Filename) && SizeRecords.CurrentNames().Contains(Path.GetFileName(hist.Filename))
+                    && this.HistoryDic.TryGetValue(hist.Filename.ToLower(), out History existing) && this.RepointToKeptCopy(existing))
+                    return true;
+            }
+            catch (Exception ex)
+            {
+                Log($"Debug: {ex.Message}");
+            }
 
             bool ret = false;
             int dret = 0;
@@ -594,7 +667,7 @@ namespace AITool
             using var Trace = new Trace();  //This c# 8.0 using feature will auto dispose when the function is done.
 
             //because the dictionary doesnt give a proper sorted list
-            if ((DateTime.Now - this.LastCleanTime).Hours >= AppSettings.Settings.HistoryHoursBetweenCleaning)
+            if ((DateTime.Now - this.LastCleanTime).TotalHours >= AppSettings.Settings.HistoryHoursBetweenCleaning)
                 this.CleanHistoryList();
 
             return this.HistoryDic.Values.OrderBy(c => c.Date).ToList();
@@ -604,7 +677,7 @@ namespace AITool
         {
             using var Trace = new Trace();  //This c# 8.0 using feature will auto dispose when the function is done.
 
-            if ((DateTime.Now - this.LastCleanTime).Hours >= AppSettings.Settings.HistoryHoursBetweenCleaning)
+            if ((DateTime.Now - this.LastCleanTime).TotalHours >= AppSettings.Settings.HistoryHoursBetweenCleaning)
                 this.CleanHistoryList();
 
             List<History> ret = new List<History>();
@@ -749,7 +822,7 @@ namespace AITool
                     {
                         //this.DeletedCount.AtomicAddAndGet(removed);
                         if (!isnew)
-                            this.AddedCount = added;
+                            this.AddedCount += added;   //was "= added", which replaced the running total with the last refresh's count
 
                         this.LastUpdateTime = DateTime.Now;
                     }
@@ -802,6 +875,14 @@ namespace AITool
                         int tooold = 0;
                         int failedcnt = 0;
 
+                        //Size records: find pictures for older records, delete copies no longer needed,
+                        //and keep the History entries of pictures that hold a record (see SizeRecords)
+                        SizeRecords.Backfill(this.HistoryDic.Values);
+                        HashSet<string> recordNames = SizeRecords.CurrentNames();
+                        SizeRecords.Tidy(recordNames);
+                        SizeRecords.SavePredictions(this.HistoryDic.Values, recordNames);
+                        List<History> toRepoint = new List<History>();
+
                         int cnt = 0;
                         int HistCount = this.HistoryDic.Count;
                         long LastMS = sw.ElapsedMilliseconds;
@@ -818,8 +899,20 @@ namespace AITool
                             }
 
                             bool IsTooOld = (DateTime.Now - hist.Date).TotalDays >= AppSettings.Settings.MaxHistoryAgeDays;
+                            bool IsMissing = !File.Exists(hist.Filename);
 
-                            if (IsTooOld || !File.Exists(hist.Filename))
+                            if ((IsTooOld || IsMissing) && recordNames.Contains(Path.GetFileName(hist.Filename)))
+                            {
+                                if (!IsMissing)
+                                    continue;   //holds a size record: keep it, however old
+                                if (File.Exists(SizeRecords.KeptPath(hist.Filename)))
+                                {
+                                    toRepoint.Add(hist);   //picture deleted: point the entry at the kept copy (after this loop)
+                                    continue;
+                                }
+                            }
+
+                            if (IsTooOld || IsMissing)
                             {
                                 if (IsTooOld)
                                     tooold++;
@@ -839,6 +932,9 @@ namespace AITool
                             }
 
                         }
+
+                        foreach (History hist in toRepoint)
+                            this.RepointToKeptCopy(hist);
 
                         if (removed.Count > 0)
                         {

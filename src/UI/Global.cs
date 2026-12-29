@@ -49,6 +49,36 @@ namespace AITool
 
     public static class Global
     {
+        /// <summary>
+        /// Opens a file or web link the way Windows would if you double-clicked it (picture viewer, browser, etc).
+        /// On .NET Core/.NET 8 Process.Start(file) no longer does this by itself: without UseShellExecute it tries
+        /// to RUN the file as a program, which threw "not a valid application" and crashed AITool.
+        /// </summary>
+        public static bool OpenWithWindows(string target)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(target))
+                    return false;
+
+                bool IsLink = target.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || target.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+                if (!IsLink && !File.Exists(target))
+                {
+                    MessageBox.Show($"This file doesn't exist any more:\r\n{target}", "AITool", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return false;
+                }
+
+                using Process prc = Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Log($"Error: Couldn't open '{target}': {ex.Message}");
+                MessageBox.Show($"Couldn't open:\r\n{target}\r\n\r\n{ex.Message}", "AITool", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+        }
+
         public static IProgress<ClsMessage> progress = null;
 
         //this may speed up json serialization
@@ -3360,13 +3390,59 @@ namespace AITool
             try
             {
 
-                Ret = JsonConvert.SerializeObject(objectToWrite, JSONSettingsPretty);
+                //Another thread may be changing a list inside the settings at this moment (e.g. a camera's
+                //mask position history while an image is checked), which makes the serializer fail with
+                //"Collection was modified". That clears in a moment, so wait briefly and try again.
+                for (int attempt = 1; ; attempt++)
+                {
+                    try
+                    {
+                        Ret = JsonConvert.SerializeObject(objectToWrite, JSONSettingsPretty);
+                        break;
+                    }
+                    catch (InvalidOperationException ex) when (attempt < 5)
+                    {
+                        Log($"Debug: While writing '{filePath}', a list changed during the save (attempt {attempt} of 5), trying again: {ex.Message}");
+                        System.Threading.Thread.Sleep(100);
+                    }
+                }
                 if (JSONSettingsPretty.Error == null)
                 {
                     if (Directory.Exists(Path.GetDirectoryName(filePath)))
                     {
-                        writer = new StreamWriter(filePath, append);
-                        writer.Write(Ret);
+                        if (append)
+                        {
+                            writer = new StreamWriter(filePath, append);
+                            writer.Write(Ret);
+                        }
+                        else
+                        {
+                            //Write to a temporary file first, then swap it into place, so an
+                            //interrupted write can never leave a half-written (truncated) file.
+                            //Each write gets its own temp name so two saves at once can't clash.
+                            string tmpFile = filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                            try
+                            {
+                                File.WriteAllText(tmpFile, Ret);
+                                //Anti-virus or backup tools can hold the file for a moment, so retry briefly.
+                                for (int attempt = 1; ; attempt++)
+                                {
+                                    try
+                                    {
+                                        File.Move(tmpFile, filePath, true);
+                                        break;
+                                    }
+                                    catch (Exception ex) when ((ex is IOException || ex is UnauthorizedAccessException) && attempt < 5)
+                                    {
+                                        System.Threading.Thread.Sleep(250);
+                                    }
+                                }
+                            }
+                            finally
+                            {
+                                try { if (File.Exists(tmpFile)) File.Delete(tmpFile); } catch { }
+                            }
+                        }
                     }
                 }
                 else

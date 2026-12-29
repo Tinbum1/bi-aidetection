@@ -17,9 +17,62 @@ namespace AITool
     {
         public ClsURLItem CurURL;
 
+        private Label lbl_RefineAlways;
+        private TextBox tb_RefinementAlwaysCameras;
+        private CheckBox cb_RefinementSkipMasked;
+
         public Frm_AIServerDeepstackEdit()
         {
             InitializeComponent();
+            this.AddRefineAlwaysRow();
+        }
+
+        //Adds "always use for these cameras" under the refinement objects box, and moves everything below down to make room.
+        private void AddRefineAlwaysRow()
+        {
+            this.lbl_RefineAlways = new Label
+            {
+                AutoSize = true,
+                Text = "...and ALWAYS use it for these cameras, even if nothing was detected first (e.g. plates at night):",
+                Location = new Point(this.label11.Left, this.tb_RefinementObjects.Bottom + 4)
+            };
+            this.tb_RefinementAlwaysCameras = new TextBox
+            {
+                Anchor = this.tb_RefinementObjects.Anchor,
+                Font = this.tb_RefinementObjects.Font,
+                Width = this.tb_RefinementObjects.Width,
+                Location = new Point(this.tb_RefinementObjects.Left, this.lbl_RefineAlways.Bottom + 2)
+            };
+            this.groupBoxRefine.Controls.Add(this.lbl_RefineAlways);
+            this.groupBoxRefine.Controls.Add(this.tb_RefinementAlwaysCameras);
+            this.tb_RefinementAlwaysCameras.Top = this.lbl_RefineAlways.Top + this.lbl_RefineAlways.PreferredHeight + 2;
+
+            //The "skip masked" tickbox goes straight under the refinement objects (it doesn't apply to the
+            //"always" cameras), and the "always" label and box move down below it.
+            this.cb_RefinementSkipMasked = new CheckBox
+            {
+                AutoSize = true,
+                Text = "Skip objects that are already masked (e.g. a parked car) - new objects are still sent",
+                Location = new Point(this.label11.Left, this.tb_RefinementObjects.Bottom + 4)
+            };
+            this.groupBoxRefine.Controls.Add(this.cb_RefinementSkipMasked);
+            this.lbl_RefineAlways.Top = this.cb_RefinementSkipMasked.Top + this.cb_RefinementSkipMasked.PreferredSize.Height + 4;
+            this.tb_RefinementAlwaysCameras.Top = this.lbl_RefineAlways.Top + this.lbl_RefineAlways.PreferredHeight + 2;
+
+            int oldBottom = this.groupBoxRefine.Bottom;
+            int extra = (this.tb_RefinementAlwaysCameras.Bottom + (this.groupBoxRefine.Height - this.tb_RefinementObjects.Bottom)) - this.groupBoxRefine.Height;
+
+            foreach (Control c in this.groupBox1.Controls)
+                if (c != this.groupBoxRefine && c.Top >= oldBottom - 2)
+                    c.Top += extra;
+            this.groupBoxRefine.Height += extra;
+
+            int oldGroupBottom = this.groupBox1.Bottom;
+            this.groupBox1.Height += extra;
+            foreach (Control c in this.Controls)
+                if (c != this.groupBox1 && c.Top >= oldGroupBottom - 2 && (c.Anchor & AnchorStyles.Bottom) == 0)
+                    c.Top += extra;   //bottom-anchored controls move by themselves when the window grows
+            this.ClientSize = new Size(this.ClientSize.Width, this.ClientSize.Height + extra);
         }
 
         private void Frm_AIServerDeepstackEdit_Load(object sender, EventArgs e)
@@ -48,6 +101,8 @@ namespace AITool
 
             this.cb_RefinementServer.Checked = this.CurURL.UseAsRefinementServer;
             this.tb_RefinementObjects.Text = this.CurURL.RefinementObjects;
+            this.tb_RefinementAlwaysCameras.Text = this.CurURL.RefinementAlwaysCameras ?? "";
+            this.cb_RefinementSkipMasked.Checked = this.CurURL.RefinementSkipMasked;
 
             this.cb_LinkedServers.Checked = this.CurURL.LinkServerResults;
 
@@ -165,6 +220,8 @@ namespace AITool
             this.CurURL.Threshold_Upper = this.tb_Upper.Text.ToInt();
 
             this.CurURL.RefinementObjects = this.tb_RefinementObjects.Text.Trim();
+            this.CurURL.RefinementAlwaysCameras = this.tb_RefinementAlwaysCameras.Text.Trim();
+            this.CurURL.RefinementSkipMasked = this.cb_RefinementSkipMasked.Checked;
             this.CurURL.UseAsRefinementServer = this.cb_RefinementServer.Checked;
 
             this.CurURL.LinkServerResults = this.cb_LinkedServers.Checked;
@@ -200,7 +257,7 @@ namespace AITool
         }
         private void linkHelpURL_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
-            Process.Start(linkHelpURL.Text);
+            Global.OpenWithWindows(linkHelpURL.Text);
         }
 
         private void btn_ImageAdjustEdit_Click(object sender, EventArgs e)

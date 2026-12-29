@@ -118,6 +118,10 @@ namespace AITool
                     cam.maskManager.MaskTriggeringObjects = new ClsRelevantObjectManager(cam.maskManager.Objects, "DynamicMask", cam);
                     cam.maskManager.Objects = "";
                 }
+                else  //initialise the list like the camera's other object lists, so it is cleaned up (duplicates removed) on load/save
+                {
+                    cam.maskManager.MaskTriggeringObjects.Init(cam);
+                }
 
 
                 foreach (ObjectPosition op in this.LastPositionsHistory)
@@ -350,6 +354,42 @@ namespace AITool
             }
 
             return returnInfo;
+        }
+
+        //Read-only version of CreateDynamicMask(): says whether this object WOULD be masked, without changing the
+        //history, masks, counters or statistics. Used to avoid asking refinement servers about parked objects.
+        public bool WouldBeMasked(ObjectPosition currentObject)
+        {
+            try
+            {
+                lock (this._maskLockObject)
+                {
+                    if (!this.MaskTriggeringObjects.IsRelevantLabelNoStats(currentObject.Label, out bool IgnoreDynamicMask) || IgnoreDynamicMask)
+                        return false;
+
+                    currentObject.ScaleConfig = this.ScaleConfig;
+                    currentObject.PercentMatch = this.PercentMatch;
+
+                    //Same order as CreateDynamicMask: the history is checked first
+                    foreach (ObjectPosition historyObject in this.LastPositionsHistory)
+                    {
+                        if (historyObject.MatchesNoUpdate(currentObject))
+                            return historyObject.Counter >= this.HistoryThresholdCount;   //at the threshold it becomes a dynamic mask
+                    }
+
+                    foreach (ObjectPosition maskedObject in this.MaskedPositions)
+                    {
+                        if (maskedObject.MatchesNoUpdate(currentObject))
+                            return true;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log($"Error: {ex.Msg()}");
+            }
+
+            return false;
         }
 
         /*=======================================================================

@@ -141,7 +141,11 @@ namespace AITool
                 Rectangle img = new Rectangle(0, 0, this.ImageWidth.ToInt(), this.ImageHeight.ToInt());
                 this.ImageArea = img.Area();
 
-                this.PercentOfImage = img.PercentOfSize(PredRect);
+                //Percentage of the image covered by the prediction (only the part inside the image counts).
+                //The old formula, 100 - |imageArea - boxArea| / imageArea * 100, gave wrong (lower) values
+                //for boxes larger than the image or running past its edges.
+                Rectangle inside = Rectangle.Intersect(img, PredRect);
+                this.PercentOfImage = this.ImageArea > 0 ? (double)inside.Width * inside.Height / this.ImageArea * 100 : 0;
 
                 if (this.PercentOfImage <= 0)
                     Log($"Error: PercentOfImage is {this.PercentOfImage.ToPercent()}? ImageArea={ImageArea}, PredArea={this.RectArea}, pred.width={this.RectWidth}, pred.height={this.RectHeight}, pred.Xmin={this.XMin}, pred.Ymin={this.YMin}, pred.Xmax={this.XMax}, pred.Ymax={this.YMax}, ImageWidth={this.ImageWidth}, ImageHeight={this.ImageHeight}");
@@ -897,6 +901,70 @@ namespace AITool
 
         }
 
+        private bool _ignoreDynamicMask = false;
+
+        //Object sizes held back until the masks are known (a masked object - e.g. a parked car - can't alert,
+        //so its size shouldn't count towards the smallest / average / largest sizes used to set limits)
+        [Newtonsoft.Json.JsonIgnore]
+        internal bool DeferSizeStats { get; set; } = false;
+        private List<ClsRelevantObject> _pendingSizeStats = null;
+
+        internal void AddPendingSizeStats(ClsRelevantObject ro)
+        {
+            if (this._pendingSizeStats == null)
+                this._pendingSizeStats = new List<ClsRelevantObject>();
+            if (!this._pendingSizeStats.Contains(ro))   //AnalyzePrediction runs twice: count each object once
+                this._pendingSizeStats.Add(ro);
+        }
+
+        //Records the held-back sizes, unless the detection ended up masked. Afterwards sizes are recorded straight away again.
+        public void CommitSizeStats()
+        {
+            bool masked = this.Result == ResultType.DynamicMasked || this.Result == ResultType.StaticMasked || this.Result == ResultType.ImageMasked;
+
+            if (this._pendingSizeStats != null && !masked)
+            {
+                foreach (ClsRelevantObject ro in this._pendingSizeStats)
+                {
+                    if (ro.PercentSizeStats.AddToCalc(Convert.ToDecimal(this.PercentOfImage), this.Filename))
+                        SizeRecords.Keep(this.Filename, this);
+                    ro.HeightStats.AddToCalc(this.RectHeight);
+                    ro.WidthStats.AddToCalc(this.RectWidth);
+                }
+            }
+
+            this._pendingSizeStats = null;
+            this.DeferSizeStats = false;
+        }
+        private bool? _wouldBeMasked = null;
+
+        //True if this (relevant) object matches an existing dynamic or static mask. Read-only: the mask
+        //history is NOT updated here; that still happens in the normal mask check later on.
+        public bool WouldBeMasked()
+        {
+            if (this._wouldBeMasked.HasValue)
+                return this._wouldBeMasked.Value;
+
+            bool masked = false;
+            try
+            {
+                if (this.Result == ResultType.Relevant && !this._ignoreDynamicMask && this._cam != null && this._curimg != null &&
+                    this._cam.maskManager != null && this._cam.maskManager.MaskingEnabled)
+                {
+                    ObjectPosition currentObject = new ObjectPosition(this.XMin, this.XMax, this.YMin, this.YMax, this.Label,
+                                                                      this._curimg.Width, this._curimg.Height, this._cam.Name, this._curimg.image_path);
+                    masked = this._cam.maskManager.WouldBeMasked(currentObject);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log($"Error: {ex.Msg()}");
+            }
+
+            this._wouldBeMasked = masked;
+            return masked;
+        }
+
         public void AnalyzePrediction(bool SkipDynamicMaskCheck)
         {
             using var Trace = new Trace();  //This c# 8.0 using feature will auto dispose when the function is done.
@@ -918,7 +986,9 @@ namespace AITool
                 if (this._cam.enabled)
                 {
                     //this.Result = AITOOL.ArePredictionObjectsRelevant(this._cam.triggering_objects_as_string + "," + this._cam.additional_triggering_objects_as_string, "NEW", this, true);
+                    this.DeferSizeStats = true;   //sizes are recorded later, by CommitSizeStats, if not masked
                     this.Result = this._cam.DefaultTriggeringObjects.IsRelevant(this, true, out bool IgnoreImageMask, out bool IgnoreDynamicMask, "NEW");
+                    this._ignoreDynamicMask = IgnoreDynamicMask;
                     if (this.Result == ResultType.Relevant)
                     {
                         this.Result = this._cam.IsRelevantSize(this);
@@ -951,6 +1021,26 @@ namespace AITool
                                     this.ImgMaskResult = result.Result;
                                     this.ImgMaskType = result.MaskType;
 
+                                }
+
+                                //Object mask: an image mask painted for this object only (e.g. the road for 'Car'). It applies even
+                                //if the object ignores the camera's normal mask. Vehicles also get the 'All vehicles' mask.
+                                List<string> objMasks = new List<string> { this.Label };
+                                if (History.IsVehicleName(this.Label))
+                                    objMasks.Add(global::AITool.Camera.AllVehiclesMask);   //this class has its own string property called Camera
+                                foreach (string om in objMasks)
+                                {
+                                    if (result.IsMasked)
+                                        break;
+                                    MaskResultInfo objres = AITOOL.Outsidemask(this._cam, this.XMin, this.XMax, this.YMin, this.YMax, this._curimg.Width, this._curimg.Height, om);
+                                    if (objres.IsMasked)
+                                    {
+                                        AITOOL.Log($"Debug: '{this.Label}' is inside the image mask for '{om}' only ({objres.ImagePointsOutsideMask} of 9 points outside).", this._cururl?.CurSrv ?? "", this._cam, this._curimg);
+                                        result = objres;
+                                        this.ImgMaskResult = result.Result;
+                                        this.ImgMaskType = result.MaskType;
+                                        this.ImagePointsOutsideMask = result.ImagePointsOutsideMask;
+                                    }
                                 }
 
                                 if (!result.IsMasked)

@@ -28,9 +28,137 @@ namespace AITool
         private Point _currentRectanglePoint = Point.Empty;    // current mouse position 
 
 
+        //Which mask is being edited: "" = the camera's normal mask (applies to everything), or an object name (applies to that object only)
+        private string _maskObject = "";
+        private bool _dirty = false;
+        private ComboBox cbMaskFor;
+        private bool _changingMaskFor = false;
+
         public Frm_CustomMasking()
         {
             this.InitializeComponent();
+            this.AddMaskForBar();
+        }
+
+        private class MaskForItem
+        {
+            public string Name = "";   //"" = everything
+            public string Text = "";
+            public override string ToString() => this.Text;
+        }
+
+        //"Mask for:" choice above the picture: the normal mask, or a mask for one object only
+        private void AddMaskForBar()
+        {
+            Label lbl = new Label { Text = "Mask for:", AutoSize = true, Location = new Point(4, 9) };
+            this.cbMaskFor = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(70, 5), Width = 240 };
+            //Save this mask and keep the editor open, e.g. to go on to another object's mask
+            //  It sits with Clear / OK / Cancel at the bottom, the same size and 12px gap, just left of Clear
+            Button btnSaveHere = new Button
+            {
+                Text = "Save",
+                Size = this.btnClear.Size,
+                Location = new Point(this.btnClear.Left - (this.btnSave.Left - this.btnClear.Left), this.btnClear.Top),
+                Anchor = this.btnClear.Anchor,
+                TabIndex = this.btnClear.TabIndex,
+            };
+            new ToolTip().SetToolTip(btnSaveHere, "Save this mask and keep the window open");
+            btnSaveHere.Click += (o, a) =>
+            {
+                string what = this._maskObject == "" ? "everything" : $"'{this._maskObject}'";
+                if (this._transparentLayer == null)
+                {
+                    MessageBox.Show(this, "There's nothing to save: no picture is loaded.", "Custom Masking", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+                if (this.SaveCurrentMask())
+                {
+                    this.FillMaskForList();   //update "has a mask"
+                    this.Text = this.Text.Split(new[] { "  (saved" }, StringSplitOptions.None)[0] + $"  (saved {DateTime.Now:HH:mm:ss})";
+                }
+                else
+                    MessageBox.Show(this, $"Couldn't save the mask for {what}. See the log for why.", "Custom Masking", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            };
+            Label hint = new Label
+            {
+                AutoSize = true,
+                Location = new Point(320, 9),
+                ForeColor = Color.DimGray,
+                Text = "Everything = the normal mask. An object's own mask masks only that object; All vehicles masks every vehicle type.",
+            };
+            this.cbMaskFor.SelectedIndexChanged += this.cbMaskFor_SelectedIndexChanged;
+            this.Controls.Add(lbl);
+            this.Controls.Add(this.cbMaskFor);
+            this.Controls.Add(btnSaveHere);
+            this.Controls.Add(hint);
+
+            //make room above the picture
+            this.panel1.Top += 30;
+            this.panel1.Height -= 30;
+        }
+
+        private void FillMaskForList()
+        {
+            this._changingMaskFor = true;
+            try
+            {
+                this.cbMaskFor.Items.Clear();
+                string main = this.Cam.GetMaskFile(false, null, this._imageRes);
+                this.cbMaskFor.Items.Add(new MaskForItem { Name = "", Text = "Everything (normal mask)" + (File.Exists(main) ? "" : "  - none yet") });
+
+                List<string> names = new List<string>();
+                if (this.Cam?.DefaultTriggeringObjects?.ObjectList != null)
+                    foreach (ClsRelevantObject ro in this.Cam.DefaultTriggeringObjects.ObjectList)
+                        if (!string.IsNullOrWhiteSpace(ro?.Name) && !names.Exists(n => n.Equals(ro.Name.Trim(), StringComparison.OrdinalIgnoreCase)))
+                            names.Add(ro.Name.Trim());
+
+                //one mask for every vehicle type: car, truck, bus, motorcycle, bicycle, van...
+                bool hasAll = File.Exists(Camera.ObjectMaskPath(main, Camera.AllVehiclesMask));
+                this.cbMaskFor.Items.Add(new MaskForItem { Name = Camera.AllVehiclesMask, Text = "All vehicles (car, truck, bus, motorcycle...)" + (hasAll ? "  - has a mask" : "") });
+                names.RemoveAll(n => n.Equals(Camera.AllVehiclesMask, StringComparison.OrdinalIgnoreCase));
+
+                foreach (string n in names)
+                {
+                    bool has = File.Exists(Camera.ObjectMaskPath(main, n));
+                    this.cbMaskFor.Items.Add(new MaskForItem { Name = n, Text = $"{n} only" + (has ? "  - has a mask" : "") });
+                }
+
+                int sel = 0;
+                for (int i = 0; i < this.cbMaskFor.Items.Count; i++)
+                    if (((MaskForItem)this.cbMaskFor.Items[i]).Name.Equals(this._maskObject, StringComparison.OrdinalIgnoreCase))
+                        sel = i;
+                this.cbMaskFor.SelectedIndex = sel;
+            }
+            finally
+            {
+                this._changingMaskFor = false;
+            }
+        }
+
+        private void cbMaskFor_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (this._changingMaskFor || !(this.cbMaskFor.SelectedItem is MaskForItem item) || item.Name.Equals(this._maskObject, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            if (this._dirty)
+            {
+                DialogResult dr = MessageBox.Show(this, $"Save the changes to the mask for {(this._maskObject == "" ? "everything" : $"'{this._maskObject}'")} first?", "Custom Masking", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+                if (dr == DialogResult.Cancel)
+                {
+                    this.FillMaskForList();   //back to the mask being edited
+                    return;
+                }
+                if (dr == DialogResult.Yes)
+                    this.SaveCurrentMask();
+            }
+
+            this._maskObject = item.Name;
+            this._dirty = false;
+            this._allPointLists.Clear();
+            this._transparentLayer = null;
+            this._inProgessLayer = null;
+            this.pbMaskImage.Tag = null;   //makes ShowImage load the chosen mask
+            this.UpdateMaskFile();
         }
 
         /********************* Start EVENT section*************************************/
@@ -43,6 +171,8 @@ namespace AITool
 
             UpdateMaskFile();
 
+            this.FillMaskForList();
+
         }
 
         private void UpdateMaskFile()
@@ -53,8 +183,9 @@ namespace AITool
             {
 
 
-                this._maskfilename = this.Cam.GetMaskFile(false, null, this._imageRes);
-                this.Text = "Custom Masking - " + this._maskfilename;
+                string main = this.Cam.GetMaskFile(false, null, this._imageRes);
+                this._maskfilename = string.IsNullOrEmpty(this._maskObject) ? main : Camera.ObjectMaskPath(main, this._maskObject);
+                this.Text = "Custom Masking - " + (string.IsNullOrEmpty(this._maskObject) ? "everything" : $"'{this._maskObject}' only") + " - " + this._maskfilename;
 
                 if (!File.Exists(this._maskfilename))
                     this.Text += " (Missing)";
@@ -394,6 +525,7 @@ namespace AITool
                     this._transparentLayer = this.MergeBitmaps(this._transparentLayer, this._inProgessLayer);
                     this.pbMaskImage.Image = this.MergeBitmaps(this._cameraLayer, this.AdjustImageOpacity(this._transparentLayer, DEFAULT_OPACITY));
                     this._inProgessLayer = null;
+                    this._dirty = true;
                 }
 
                 if (this._currentPoints.GetPoints().Count > 1)
@@ -412,6 +544,7 @@ namespace AITool
                     this._transparentLayer = this.MergeBitmaps(this._transparentLayer, this._inProgessLayer);
                     this.pbMaskImage.Image = this.MergeBitmaps(this._cameraLayer, this.AdjustImageOpacity(this._transparentLayer, DEFAULT_OPACITY));
 
+                    this._dirty = true;
                     //reset rectangle positions and in progress layer
                     this._startRectanglePoint = Point.Empty;
                     this._currentRectanglePoint = Point.Empty;
@@ -444,6 +577,10 @@ namespace AITool
 
             UpdateMaskFile();
             this.ShowImage();
+
+            this._dirty = false;
+            if (this.cbMaskFor != null)
+                this.FillMaskForList();   //update "has a mask"
         }
 
         private void numBrushSize_ValueChanged(object sender, EventArgs e)
@@ -476,27 +613,35 @@ namespace AITool
             UpdateMaskFile();
         }
 
+        private bool SaveCurrentMask()
+        {
+            try
+            {
+                if (this._transparentLayer != null)
+                {
+                    //save masks at 50% opacity
+                    Bitmap img = this.AdjustImageOpacity(this._transparentLayer, DEFAULT_OPACITY);
+                    img.Save(this._maskfilename);
+                    Log($"Mask file saved{(string.IsNullOrEmpty(this._maskObject) ? "" : $" (for '{this._maskObject}' only)")}.  Resolution={img.Width}x{img.Height}. Transparency Resolution={this._transparentLayer.Width}x{this._transparentLayer.Height} : " + this._maskfilename);
+                }
+                this._dirty = false;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Log("Error: An error occurred saving custom mask with file name: " + this._maskfilename + ex.ToString());
+                return false;
+            }
+        }
+
         private void btnSave_Click(object sender, EventArgs e)
         {
             using var Trace = new Trace();  //This c# 8.0 using feature will auto dispose when the function is done.
 
             try
             {
-                if (this._transparentLayer != null)
-                {
-                    //save masks at 50% opacity 
-                    Bitmap img = this.AdjustImageOpacity(this._transparentLayer, DEFAULT_OPACITY);
-                    img.Save(this._maskfilename);
-                    //save mask file with resolution attached
-                    //string resfile = Path.Combine(Path.GetDirectoryName(this._maskfilename), $"{Path.GetFileNameWithoutExtension(this._maskfilename)}_{this._transparentLayer.Width}x{this._transparentLayer.Height}.bmp");
-                    Log($"Mask file saved.  Resolution={img.Width}x{img.Height}. Transparency Resolution={this._transparentLayer.Width}x{this._transparentLayer.Height} : " + this._maskfilename);
-                }
-
-                this.DialogResult = DialogResult.OK;
-            }
-            catch (Exception ex)
-            {
-                Log("Error: An error occurred saving custom mask with file name: " + this._maskfilename + ex.ToString());
+                if (this.SaveCurrentMask())
+                    this.DialogResult = DialogResult.OK;
             }
             finally
             {

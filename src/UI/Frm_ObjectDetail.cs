@@ -117,23 +117,76 @@ namespace AITool
         {
 
             int cnt = 0;
+            List<string> msgs = new List<string>();  //shown in a window at the end, as well as logged
+            bool anyFailed = false;
             if (this.folv_ObjectDetail.SelectedObjects != null && this.folv_ObjectDetail.SelectedObjects.Count > 0)
             {
                 foreach (ClsPrediction CP in this.folv_ObjectDetail.SelectedObjects)
                 {
                     if (string.IsNullOrEmpty(CP.Camera))
+                    {
                         Log("Error: Can only add newer history prediction items that include cameraname, imagewidth, imageheight.");
+                        msgs.Add($"NOT created for '{CP.Label}': this History entry is too old (it doesn't record the camera and picture size).");
+                        anyFailed = true;
+                    }
                     else
                     {
-                        ObjectPosition OP = new ObjectPosition(CP.XMin, CP.XMax, CP.YMin, CP.YMax, CP.Label, CP.ImageHeight, CP.ImageWidth, CP.Camera, CP.Filename);
+                        ObjectPosition OP = new ObjectPosition(CP.XMin, CP.XMax, CP.YMin, CP.YMax, CP.Label, CP.ImageWidth, CP.ImageHeight, CP.Camera, CP.Filename);   //was passing height/width swapped
                         Camera cam = GetCamera(CP.Camera);
-                        cam.maskManager.CreateDynamicMask(OP, true);
-                        cnt++;
+                        if (cam == null)
+                        {
+                            Log($"Error: Static mask for '{CP.Label}' not created: camera '{CP.Camera}' was not found.", "", CP.Camera);
+                            msgs.Add($"NOT created for '{CP.Label}': camera '{CP.Camera}' was not found.");
+                            anyFailed = true;
+                            continue;
+                        }
+
+                        MaskResultInfo res = cam.maskManager.CreateDynamicMask(OP, true);
+
+                        if (res.Result == MaskResult.New)
+                        {
+                            cnt++;
+                            Log($"Static mask created for '{CP.Label}' on camera '{CP.Camera}'.", "", CP.Camera);
+                            msgs.Add($"Created for '{CP.Label}' on camera '{CP.Camera}'.");
+                        }
+                        else if (res.Result == MaskResult.Found)
+                        {
+                            cnt++;
+                            Log($"Static mask for '{CP.Label}' already exists on camera '{CP.Camera}' (updated).", "", CP.Camera);
+                            msgs.Add($"Already there for '{CP.Label}' on camera '{CP.Camera}' (updated).");
+                        }
+                        else if (res.Result == MaskResult.Unwanted)
+                        {
+                            Log($"Error: Static mask for '{CP.Label}' NOT created: '{CP.Label}' is not in camera '{CP.Camera}' mask objects list. Add it under Dynamic Mask Detail > Settings for this camera.", "", CP.Camera);
+                            msgs.Add($"NOT created for '{CP.Label}': it isn't in camera '{CP.Camera}' mask objects list. Add it under Dynamic Mask Detail > Settings for this camera, then try again.");
+                            anyFailed = true;
+                        }
+                        else if (res.Result == MaskResult.ObjectIgnoredMask)
+                        {
+                            Log($"Error: Static mask for '{CP.Label}' NOT created: this object is set to ignore dynamic masks on camera '{CP.Camera}'.", "", CP.Camera);
+                            msgs.Add($"NOT created for '{CP.Label}': it's set to ignore dynamic masks on camera '{CP.Camera}'.");
+                            anyFailed = true;
+                        }
+                        else
+                        {
+                            Log($"Error: Static mask for '{CP.Label}' NOT created on camera '{CP.Camera}'. Result: {res.Result}", "", CP.Camera);
+                            msgs.Add($"NOT created for '{CP.Label}' on camera '{CP.Camera}' ({res.Result}).");
+                            anyFailed = true;
+                        }
                     }
 
                 }
             }
             Log($"Added/updated {cnt} masks.");
+
+            if (msgs.Count == 0)
+                msgs.Add("Nothing selected. Click one or more objects in the list first.");
+
+            string text = string.Join("\r\n\r\n", msgs);
+            if (cnt > 0)
+                text += $"\r\n\r\n{cnt} static mask(s) added or updated.";
+
+            MessageBox.Show(this, text, "Create Static Masks", MessageBoxButtons.OK, anyFailed || cnt == 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
         }
 
         private void pictureBox1_Paint(object sender, PaintEventArgs e)
