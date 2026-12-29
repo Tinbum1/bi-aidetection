@@ -160,6 +160,10 @@
         <None Update="tick.wav">
           <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
+        <!-- the size report and alert confidence scripts: copied to the program's Scripts folder -->
+        <None Update="Scripts\**">
+          <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
     </ItemGroup>
     <PropertyGroup>
         <PostBuildEvent>CALL "$(SolutionDir)AITool.Setup\BUILD.bat"

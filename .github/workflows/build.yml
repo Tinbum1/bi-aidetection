@@ -1,6 +1,6 @@
 # Builds AITool (with the patches committed in this repository) on GitHub's Windows machines.
 #  - Every push: builds and attaches two zips and a setup .exe to the run (Actions tab > the run > "Artifacts").
-#  - Pushing a tag that starts with "v" (e.g. v2.0-patched1): also publishes a GitHub Release.
+#  - Pushing a tag that starts with "v" (e.g. v3.0): also publishes a GitHub Release.
 
 name: Build AITool
 
@@ -32,6 +32,17 @@ jobs:
             8.0.x
             10.0.x
 
+      - name: Stamp the version (3.0.<build number>, or e.g. 3.1.<build number> for a tag v3.1)
+        shell: pwsh
+        run: |
+          $mm = "3.0"
+          if ("${{ github.ref_type }}" -eq "tag" -and "${{ github.ref_name }}" -match '^v(\d+)\.(\d+)') { $mm = "$($Matches[1]).$($Matches[2])" }
+          $v = "$mm.${{ github.run_number }}.0"
+          $f = "src\UI\AssemblyInfo1.cs"
+          $text = (Get-Content $f -Raw) -replace 'Assembly(File)?Version\("[0-9.]+"\)', ('Assembly$1Version("' + $v + '")')
+          Set-Content -Path $f -Value $text -NoNewline -Encoding utf8
+          Write-Host "Version: $v"
+
       - name: Build (needs the .NET Desktop Runtime on the PC)
         shell: pwsh
         run: dotnet publish src\UI\UI.csproj -c Release -o out\AITool --no-self-contained -p:PreBuildEvent= -p:PostBuildEvent=
@@ -48,15 +59,17 @@ jobs:
           Compress-Archive -Path out\AITool-selfcontained\* -DestinationPath "AITool-$name-selfcontained.zip"
           Get-ChildItem *.zip | Format-Table Name, Length
 
-      - name: Make the installer (src\AITool.Setup, needs patch 35)
+      - name: Make the installer (src\AITool.Setup, needs patch 35) - self-contained, .NET included
         shell: pwsh
         run: |
           $net10 = Select-String -Path src\UI\UI.csproj -Pattern 'net10\.0' -Quiet
           $tfm = if ($net10) { "net10.0-windows10.0.19041.0" } else { "net8.0-windows10.0.19041.0" }
           $dir = "src\UI\bin\Release\$tfm"
+          # the installer packs whatever is in this folder: put just the self-contained build there
+          if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
           New-Item -ItemType Directory -Path $dir -Force | Out-Null
-          Copy-Item out\AITool\* $dir -Recurse -Force
-          $defs = @()
+          Copy-Item out\AITool-selfcontained\* $dir -Recurse -Force
+          $defs = @("/DSELFCONTAINED")
           if ($net10) { $defs += "/DNET10" }
           & src\AITool.Setup\INNO\ISCC.exe @defs src\AITool.Setup\Script.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -84,8 +97,8 @@ jobs:
             The source code for this build is this repository at this tag (GPL v2).
 
             Which download?
-            - AIToolSetup....-patched.exe: an installer. It checks for the free .NET Desktop Runtime and opens the
-              download page if it's missing. It keeps your settings, and installs into the folder AITool last ran from.
+            - AIToolSetup.<version>.exe: an installer, with .NET included (nothing else to install).
+              It keeps your settings, and installs into the folder AITool last ran from.
             - AITool-...-selfcontained.zip: runs as is (bigger download).
             - AITool-....zip: needs the free .NET Desktop Runtime installed.
 

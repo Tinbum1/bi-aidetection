@@ -1,0 +1,130 @@
+=====================================================================
+AITool: set the minimum confidence for Telegram, MQTT and Pushover
+(AITool-set-alert-confidence.ps1)
+=====================================================================
+
+WHAT IT DOES
+
+Sets the minimum confidence of every object in every camera's Telegram,
+MQTT and Pushover lists to one figure: 25% unless you choose another.
+The main relevant objects lists are not touched.
+
+IMPORTANT - HOW AITOOL TREATS THIS
+
+Each time AITool loads, it raises any alert-list minimum that's below
+the camera's MAIN list minimum up to the main list's figure. So:
+
+- For objects whose main minimum is 25% or more, the alert lists end up
+  following the main list: Telegram, MQTT and Pushover send whatever
+  counts as an alert, with no extra confidence filter.
+- For objects whose main minimum is below 25%, the alert lists really
+  do hold back anything under 25%.
+
+SAFETY
+
+- It first only SHOWS what it would change. Nothing is changed until
+  you run it again with  -Apply  at the end.
+- With -Apply, it refuses to run while AITool is open (AITool would
+  overwrite the change on its next save).
+- With -Apply, it makes a dated backup of your settings file first.
+- It reads and writes the file with AITool's own JSON library, so
+  everything else in the file is kept exactly as it is.
+
+
+---------------------------------------------------------------------
+1) UNZIP IT
+---------------------------------------------------------------------
+
+Unzip  aitool-alert-confidence.zip  into your Downloads folder.
+
+Windows often puts it in a folder inside a folder. That's fine: the
+commands below find the script wherever it is.
+
+
+---------------------------------------------------------------------
+2) SEE WHAT WOULD CHANGE (changes nothing)
+---------------------------------------------------------------------
+
+Open PowerShell (Start menu > type PowerShell > Windows PowerShell).
+You don't need "Run as administrator".
+
+Copy this whole line into PowerShell. It's ONE line:
+
+     $R = (Get-ChildItem "$HOME\Downloads" -Recurse -Filter "AITool-set-alert-confidence.ps1" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName; powershell -ExecutionPolicy Bypass -File $R
+
+It lists each change as:  Camera / Alert / Object: old% -> 25%
+and ends with "... object(s) would change. Nothing has been changed yet."
+AITool can stay open for this step.
+
+
+---------------------------------------------------------------------
+3) MAKE THE CHANGE
+---------------------------------------------------------------------
+
+a) Close AITool completely: tray icon > Exit, and stop the AITool
+   service if you use one. Check Task Manager shows no AITool.
+
+b) Copy this whole line into PowerShell. It's ONE line:
+
+     $R = (Get-ChildItem "$HOME\Downloads" -Recurse -Filter "AITool-set-alert-confidence.ps1" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName; powershell -ExecutionPolicy Bypass -File $R -Apply
+
+   It shows the same list, then "Backup saved: ..." and
+   "... object(s) changed to 25%. Start AITool again."
+
+c) Start AITool.
+
+d) Optional check: run the alert restrictions report
+   (aitool-alert-report.zip). Confidence should no longer show up as a
+   restriction, except for objects whose main minimum is below 25%.
+
+
+---------------------------------------------------------------------
+A DIFFERENT FIGURE
+---------------------------------------------------------------------
+
+To use another minimum, e.g. 30%, add  -Confidence 30 . To see what
+would change:
+
+     $R = (Get-ChildItem "$HOME\Downloads" -Recurse -Filter "AITool-set-alert-confidence.ps1" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName; powershell -ExecutionPolicy Bypass -File $R -Confidence 30
+
+and to make the change (AITool closed):
+
+     $R = (Get-ChildItem "$HOME\Downloads" -Recurse -Filter "AITool-set-alert-confidence.ps1" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName; powershell -ExecutionPolicy Bypass -File $R -Confidence 30 -Apply
+
+If AITool isn't in C:\AI Tool, add  -AIToolFolder "D:\AITool"  (with
+your folder) to either line.
+
+
+---------------------------------------------------------------------
+TO UNDO IT
+---------------------------------------------------------------------
+
+1. Close AITool completely.
+2. In File Explorer, open  C:\AI Tool\_Settings
+3. Find the backup the script made, named like
+       AITool.Settings.JSON.before-alert-confidence-2026-12-14_1530.bak
+4. Delete AITool.Settings.JSON, then rename the backup to
+       AITool.Settings.JSON
+   (If Windows hides file extensions, turn them on first: View > Show >
+   File name extensions.)
+5. Start AITool.
+
+
+---------------------------------------------------------------------
+IF SOMETHING GOES WRONG
+---------------------------------------------------------------------
+
+- "AITool is still running"
+  Close it completely (tray icon > Exit, stop the service), check Task
+  Manager, and run the -Apply line again.
+
+- "Settings file not found" or "Can't find AITool's JSON library"
+  Your AITool folder isn't C:\AI Tool. Add  -AIToolFolder "your folder".
+
+- Red text saying the script "cannot be loaded because running scripts
+  is disabled"
+  The "-ExecutionPolicy Bypass" part was left out. Use the exact lines
+  above.
+
+- AITool won't start, or settings look wrong, after the change
+  Put the backup back as in "TO UNDO IT" above.

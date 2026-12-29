@@ -16,6 +16,8 @@
 
 ; Which build to pack: the Release build. BUILD.bat (and the GitHub build) add /DNET10 when UI.csproj
 ; targets .NET 10, otherwise it's the .NET 8 build.
+; The GitHub build also adds /DSELFCONTAINED: it packs a self-contained build (.NET included), so the
+; installer doesn't need the .NET Desktop Runtime on the PC.
 #ifdef NET10
   #define Tfm "net10.0-windows10.0.19041.0"
   #define DotNetVer "10.0"
@@ -47,7 +49,7 @@ SetupIconFile=logo.ico
 Compression=lzma2
 SolidCompression=yes
 OutputDir=Output
-OutputBaseFilename=AIToolSetup.{#ShortAppVersion}-patched
+OutputBaseFilename=AIToolSetup.{#ShortAppVersion}
 PrivilegesRequired=admin
 DirExistsWarning=no
 DisableWelcomePage=yes
@@ -65,6 +67,7 @@ Name: "portable"; Description: "Portable Installation"; Types: portable
 [Tasks]
 Name: "desktopicon"; Description: "Create a Desktop shortcut"; Components: full; Flags: unchecked
 Name: "startmenu"; Description: "Create a Start Menu entry"; Components: full
+Name: "scriptshortcuts"; Description: "Desktop shortcuts for the AITool scripts (size report, alert confidence)"; Flags: unchecked
 [Run]
 Filename: "{app}\AITOOL.exe"; Flags: nowait postinstall skipifsilent
 
@@ -74,25 +77,34 @@ Source: "{#BuildDir}\*"; DestDir: "{app}";Flags: recursesubdirs ignoreversion;Ex
 [Icons]
 Name: "{group}\AITOOL"; Filename: "{app}\AITOOL.exe" ; Components: full; Tasks: startmenu
 Name: "{userdesktop}\AITOOL"; Filename: "{app}\AITOOL.exe" ; Components: full; Tasks: desktopicon
+Name: "{userdesktop}\AITool size report"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\Scripts\AITool-size-limits.ps1"""; WorkingDir: "{app}\Scripts"; Tasks: scriptshortcuts
+Name: "{userdesktop}\AITool alert confidence"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\Scripts\AITool-set-alert-confidence.ps1"""; WorkingDir: "{app}\Scripts"; Tasks: scriptshortcuts
 
 [Code]
 
 // Place your code here...   
 
+// The folder AITool last ran from: this version's registry key, or else an older version's (e.g. 2.6 when
+// installing 3.0 for the first time), so an update goes into the same folder.
 function GetInstallationPath(Param: string): string;
 var
   Value: string;
+  Names: TArrayOfString;
+  i: Integer;
 begin
-  if RegQueryStringValue(
-       HKEY_CURRENT_USER, 'SOFTWARE\AITool\AITool\{#ShorterAppVersion}',
-       'LastRunPath', Value) then
-    begin
+  Result := 'C:\AITOOL';
+  if RegQueryStringValue(HKEY_CURRENT_USER, 'SOFTWARE\AITool\AITool\{#ShorterAppVersion}', 'LastRunPath', Value) and (Value <> '') then
+  begin
+    Result := Value;
+    exit;
+  end;
+  if RegGetSubkeyNames(HKEY_CURRENT_USER, 'SOFTWARE\AITool\AITool', Names) then
+    for i := GetArrayLength(Names) - 1 downto 0 do
+      if RegQueryStringValue(HKEY_CURRENT_USER, 'SOFTWARE\AITool\AITool\' + Names[i], 'LastRunPath', Value) and (Value <> '') then
+      begin
         Result := Value;
-    end
-  else
-    begin
-        Result := 'C:\AITOOL'
-    end;
+        exit;
+      end;
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
@@ -150,6 +162,10 @@ function InitializeSetup(): Boolean;
 var
   ErrorCode: Integer;
 begin
+#ifdef SELFCONTAINED
+    //.NET is included in this installer
+    result := true;
+#else
     //AITool is a Windows Forms program, so it needs the .NET Desktop Runtime (which includes the .NET Runtime)
     if not IsDotNetInstalled('Microsoft.WindowsDesktop.App {#DotNetVer}.') then begin
         MsgBox('AITOOL needs the Microsoft .NET {#DotNetVer} Desktop Runtime (x64).'#13#13
@@ -159,4 +175,5 @@ begin
         result := false;
     end else
         result := true;
+#endif
 end;

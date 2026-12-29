@@ -92,17 +92,17 @@ namespace AITool
 
         private void SetUpLabels()
         {
-            this.label3.Text = "Latest patched release:";
+            this.label3.Text = "Latest release:";
             this.label2.Text = "Original AITool (VorlonCD):";
             this.bt_InstallBeta.Text = "Download";
             this.bt_InstallBeta.Enabled = this.SetupAsset(this.LatestPatched) != null;
             this.bt_installRelease.Visible = false;   //installing the original would remove the patches
-            this.linkLabelGithub.Text = "Patched version on GitHub";
+            this.linkLabelGithub.Text = "AITool on GitHub";
             this.linkLabelGithub.LinkClicked -= this.linkLabelGithub_LinkClicked;
             this.linkLabelGithub.LinkClicked += this.linkLabelGithub_LinkClicked;
-            this.lbl_message.Text = "A newer patched version is available.";
+            this.lbl_message.Text = "A newer version is available.";
             this.toolTip1.SetToolTip(this.bt_InstallBeta, "Downloads the installer to your Downloads folder");
-            this.toolTip1.SetToolTip(this.linkLabelRelease, "The original, unpatched AITool. Installing it would remove the community fixes.");
+            this.toolTip1.SetToolTip(this.linkLabelRelease, "VorlonCD's original AITool. Installing it would replace this version and remove its fixes.");
         }
 
         private void linkLabelGithub_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
@@ -120,7 +120,7 @@ namespace AITool
                 Assembly CurAssm = Assembly.GetExecutingAssembly();
                 string AssemVer = CurAssm.GetName().Version.Major + "." + CurAssm.GetName().Version.Minor + "." + CurAssm.GetName().Version.Build;
                 CurrentVerTime = Global.RetrieveLinkerTimestamp();
-                lbl_CurrentVersion.Text = $"{AssemVer} patched (built {CurrentVerTime.ToShortDateString()})";
+                lbl_CurrentVersion.Text = $"{AssemVer} (built {CurrentVerTime.ToShortDateString()})";
 
                 List<ReleaseNote> notes = new List<ReleaseNote>();
 
@@ -142,7 +142,7 @@ namespace AITool
                 }
 
                 //---- the patched version's releases ----
-                Log($"Loading the patched releases from {this.ForkOwner}/{this.ForkRepo}...");
+                Log($"Loading the releases from {this.ForkOwner}/{this.ForkRepo}...");
                 releases = await client.Repository.Release.GetAll(this.ForkOwner, this.ForkRepo);
                 List<Release> rels = releases.Where(r => !r.Draft && r.PublishedAt.HasValue).OrderByDescending(r => r.PublishedAt.Value).ToList();
                 this.LatestPatched = rels.FirstOrDefault();
@@ -215,7 +215,7 @@ namespace AITool
             }
             catch (NotFoundException)
             {
-                string err = $"Couldn't find {this.ForkUrl} on GitHub.\r\n\r\nIf the patched version is somewhere else, change UpdateCheckGitHubRepo in the settings file (owner/repo).";
+                string err = $"Couldn't find {this.ForkUrl} on GitHub.\r\n\r\nIf the releases are somewhere else, change UpdateCheckGitHubRepo in the settings file (owner/repo).";
                 Log("Error: " + err.Replace("\r\n", " "));
                 MessageBox.Show(err, "Check for updates", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
@@ -232,7 +232,7 @@ namespace AITool
             }
         }
 
-        //the installer in a release: AIToolSetup.<version>-patched.exe (any .exe if it's named differently)
+        //the installer in a release: AIToolSetup.<version>.exe (any .exe if it's named differently)
         private ReleaseAsset SetupAsset(Release r)
         {
             if (r?.Assets == null)

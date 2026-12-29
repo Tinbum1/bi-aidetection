@@ -29,5 +29,5 @@ using System.Runtime.InteropServices;
 //      Build Number
 //      Revision
 //
-[assembly: AssemblyVersion("2.6.95.8918")]
-[assembly: AssemblyFileVersion("2.6.95.8918")]
+[assembly: AssemblyVersion("3.0.0.0")]   //the GitHub build stamps 3.0.<build number>.0 here
+[assembly: AssemblyFileVersion("3.0.0.0")]

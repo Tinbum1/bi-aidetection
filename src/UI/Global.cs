@@ -1818,10 +1818,81 @@ namespace AITool
         }
 
 
+        //The registry key includes the version (e.g. ...\AITool\2.6). When the version changes (2.6 -> 3.0), copy the
+        //newest older key across once, so the settings backup, the folder AITool last ran from and the window
+        //positions carry over.
+        private static bool _regMigrated = false;
+        private static readonly object _regMigrateLock = new object();
+
+        private static void EnsureRegMigrated()
+        {
+            if (_regMigrated)
+                return;
+            lock (_regMigrateLock)
+            {
+                if (_regMigrated)
+                    return;
+                _regMigrated = true;
+                try
+                {
+                    Version AN = Assembly.GetExecutingAssembly().GetName().Version;
+                    Version curVer = new Version(AN.Major, AN.Minor);
+                    string baseKey = $"Software\\{System.Windows.Forms.Application.CompanyName}\\{System.Windows.Forms.Application.ProductName}";
+                    string cur = AN.Major + "." + AN.Minor;
+
+                    using RegistryKey root = Registry.CurrentUser.OpenSubKey(baseKey, false);
+                    if (root == null)
+                        return;   //never run before
+
+                    using (RegistryKey existing = root.OpenSubKey(cur, false))
+                    {
+                        if (existing != null && existing.ValueCount > 0)
+                            return;   //this version already has its settings
+                    }
+
+                    string older = null;
+                    Version olderVer = null;
+                    foreach (string n in root.GetSubKeyNames())
+                    {
+                        if (Version.TryParse(n, out Version v) && v < curVer && (olderVer == null || v > olderVer))
+                        {
+                            older = n;
+                            olderVer = v;
+                        }
+                    }
+                    if (older == null)
+                        return;
+
+                    using RegistryKey src = root.OpenSubKey(older, false);
+                    using RegistryKey dst = Registry.CurrentUser.CreateSubKey(baseKey + "\\" + cur);
+                    if (src != null && dst != null)
+                        CopyRegKey(src, dst);
+                }
+                catch (Exception)
+                {
+                    //not important enough to stop AITool starting
+                }
+            }
+        }
+
+        private static void CopyRegKey(RegistryKey src, RegistryKey dst)
+        {
+            foreach (string n in src.GetValueNames())
+                dst.SetValue(n, src.GetValue(n, null, RegistryValueOptions.DoNotExpandEnvironmentNames), src.GetValueKind(n));
+            foreach (string sk in src.GetSubKeyNames())
+            {
+                using RegistryKey s = src.OpenSubKey(sk, false);
+                using RegistryKey d = dst.CreateSubKey(sk);
+                if (s != null && d != null)
+                    CopyRegKey(s, d);
+            }
+        }
+
         public static bool DeleteRegSetting(string Name)
         {
 
             //regkey is built from CompanyName\ProductName\MajorVersion.MinorVersion
+            EnsureRegMigrated();
             Version AN = Assembly.GetExecutingAssembly().GetName().Version;
             string Cname = System.Windows.Forms.Application.CompanyName;
             string Pname = System.Windows.Forms.Application.ProductName;
@@ -1865,6 +1936,7 @@ namespace AITool
         {
 
             //regkey is built from CompanyName\ProductName\MajorVersion.MinorVersion
+            EnsureRegMigrated();
             Version AN = Assembly.GetExecutingAssembly().GetName().Version;
             string Cname = System.Windows.Forms.Application.CompanyName;
             string Pname = System.Windows.Forms.Application.ProductName;
@@ -1892,6 +1964,7 @@ namespace AITool
         {
 
             //regkey is built from CompanyName\ProductName\MajorVersion.MinorVersion
+            EnsureRegMigrated();
             Version AN = Assembly.GetExecutingAssembly().GetName().Version;
             string Cname = System.Windows.Forms.Application.CompanyName;
             string Pname = System.Windows.Forms.Application.ProductName;
@@ -2075,6 +2148,7 @@ namespace AITool
         {
             bool ret = false;
             //regkey is built from CompanyName\ProductName\MajorVersion.MinorVersion
+            EnsureRegMigrated();
             Version AN = Assembly.GetExecutingAssembly().GetName().Version;
             string Cname = System.Windows.Forms.Application.CompanyName;
             string Pname = System.Windows.Forms.Application.ProductName;

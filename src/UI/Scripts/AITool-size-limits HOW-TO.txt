@@ -1,0 +1,333 @@
+=====================================================================
+AITool size report (AITool-size-limits.ps1)
+=====================================================================
+
+WHAT IT DOES
+
+AITool records how big every detected object is, as a percentage of the
+picture, separately for each camera and each object (Person, Car ...).
+It keeps the smallest, the average of recent ones, and the largest.
+
+This script reads those figures from AITool's settings file and shows
+them in a table, next to the size limits you've set (Min % and Max % in
+each camera's relevant objects list). It then tells you where a limit
+is blocking sizes that have actually been seen, which can quietly cost
+you alerts.
+
+The report itself only READS the settings file, so it's safe to run at
+any time, with AITool running or not.
+
+At the end it OFFERS to set Max % for you (see step 5). Nothing is
+changed unless you say yes, AITool is closed, and a dated backup of the
+settings file has been made.
+
+It also saves the table as  AITool size limits.csv  on your Desktop,
+which opens in Excel.
+
+
+WHAT IT NEEDS
+
+- Windows PowerShell (already part of Windows).
+- AITool's settings file, normally:
+      C:\AI Tool\_Settings\AITool.Settings.JSON
+  If yours is elsewhere, see "OPTIONS" below.
+- For the MinSeenOn column: AITool patch 22. Without it, that column
+  is simply blank; everything else works.
+- To start the figures afresh: AITool patch 20 (the "Reset Size Stats"
+  buttons). Not needed to run the report.
+
+
+---------------------------------------------------------------------
+1) UNZIP IT
+---------------------------------------------------------------------
+
+Unzip  aitool-size-report.zip  into your Downloads folder.
+
+Windows often puts it in a folder inside a folder, like
+  Downloads\aitool-size-report\aitool-size-report\
+That's fine: the command in step 2 finds the script wherever it is.
+
+
+---------------------------------------------------------------------
+2) RUN IT
+---------------------------------------------------------------------
+
+Open PowerShell (Start menu > type PowerShell > Windows PowerShell).
+You don't need "Run as administrator".
+
+In PowerShell, run this line to find the script:
+
+     $R = (Get-ChildItem "$HOME\Downloads" -Recurse -Filter "AITool-size-limits.ps1" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName; $R
+
+It should print the full path of the script. If it prints nothing,
+the zip isn't unzipped in Downloads yet: go back to step 1.
+
+Then, in PowerShell, run the report:
+
+     powershell -ExecutionPolicy Bypass -File $R
+
+("-ExecutionPolicy Bypass" lets Windows run this downloaded script just
+this once. It doesn't change any Windows setting.)
+
+It prints "Reading settings...", which can take up to 30 seconds, then
+the table, then any advice, then where it saved the CSV file.
+
+
+---------------------------------------------------------------------
+3) READING THE TABLE
+---------------------------------------------------------------------
+
+All sizes are % of the whole picture. 1% of a 1920x1080 picture is
+about 140 x 140 pixels.
+
+- Camera: the camera, as named in AITool.
+- Object: the object (Person, Car, License Plate ...).
+- Times: the object's time range, "all day" or e.g. 06:00-17:59. If
+  a camera has the same object twice (e.g. a day and a night entry),
+  the advice and the questions show the times after its name too, so
+  you can tell them apart.
+- ThisMonth: how many of that object were recorded this month. Small
+  numbers mean the other figures rest on little data.
+- SeenMin: the smallest size seen.
+- MinSeenOn: when that smallest one was seen (needs patch 22).
+- SeenAvg: the average size of the recent ones.
+- SeenMax: the largest size seen.
+- MaxSeenOn: when that largest one was seen.
+- NowMin: your current Min % limit for that object on that camera.
+- NowMax: your current Max % limit.
+
+SeenMin and SeenMax go back to when the object was added to that
+camera's list, or to the last "Reset Size Stats" (patch 20). One odd
+detection long ago stays as the smallest or largest until you reset.
+
+Only TICKED objects in each camera's MAIN relevant objects list are
+shown, and only ones that have been seen at least once.
+
+
+---------------------------------------------------------------------
+4) READING THE ADVICE
+---------------------------------------------------------------------
+
+Advice only appears where a limit blocks sizes that have been seen:
+
+- "Min ... blocks some sizes seen"
+  Something smaller than your Min % has been detected. If those were
+  false alerts (specks, leaves, a distant bird), your Min % is doing
+  its job: leave it. If they were real, lower Min %.
+
+- "Max ... blocks sizes seen ... raise Max to about ..."
+  Something bigger than your Max % has been detected. If it was real
+  (e.g. a van right at the gate filling the view), raise Max % to the
+  suggested figure.
+
+- "Max ... blocks the largest seen ... Over 90% is often a false
+  'whole picture' detection"
+  The AI boxed almost the whole picture. On wide cameras that's nearly
+  always a mistake (glare, rain, the camera's own infrared). Look it up
+  in History using MaxSeenOn first. Only raise Max % if a real object
+  can fill that camera's view (indoor cameras, a gate close-up).
+
+If there's no advice, none of your limits are blocking anything seen.
+
+Under each piece of advice is the picture it was seen in, e.g.
+
+      Picture [1]: D:\AI\1Gate.20261217_121012345.Gate.jpg
+      In AITool: History > camera Gate, 17/12/2026 12:10, sort by Size
+
+(This needs AITool patch 28, which remembers the picture behind each
+largest and smallest size. If Blue Iris has deleted the original, it
+shows AITool's kept copy in C:\AI Tool\_Settings\SizeRecords. Sizes
+seen before patch 28 show "not known".)
+
+After the advice it asks:
+
+      Open these pictures to check them? [A]ll / [O]ne by one / [N]o
+
+- A opens every one, O asks about each one (Y, N or Q to stop), and N
+  (or just Enter) opens none.
+- They open in your normal picture viewer (or, if no viewer is set
+  for .jpg files, File Explorer opens with the picture selected).
+- Boxes are drawn round the objects the AI found: the one behind the
+  advice in YELLOW (labelled "largest" or "smallest"), anything else
+  in light blue, each with its name, confidence and size. This is a
+  copy in your Temp folder; the picture itself isn't changed.
+  The boxes need AITool's patch 28 update from 23 December 2026. Until
+  AITool's next History clean-up (when it starts, then every 24 hours)
+  only the record object may have a box; after it, every object does,
+  if the picture was still in History. Older pictures that AITool had
+  no box list for open without boxes.
+
+The report can't open a picture inside AITool itself. To find it there:
+History tab > choose the camera > find the date and time shown > or
+sort by the Size column (patch 26). Right-click it for Prediction
+Details, or mark it as Wrongly Relevant if it was a false detection.
+
+The CSV file on your Desktop has the pictures too, in the MinPicture
+and MaxPicture columns.
+
+
+---------------------------------------------------------------------
+5) ADJUSTING MAX % AND MIN % (OPTIONAL)
+---------------------------------------------------------------------
+
+After the report it asks two questions. Answer Y or N to each.
+
+a) "Would you like to adjust Max % (largest size seen + a margin)?"
+
+   If Y, it asks for the margin:
+       Margin to add (just press Enter for 5)
+   This is added in percentage points, rounded up and capped at 100%.
+   With 5, a largest-seen of 61.2% gives a Max of 67%.
+
+   It then lists the changes. Each is marked:
+   - raise: the new Max is higher than now, so nothing seen so far is
+     blocked. Usually safe.
+   - LOWER (yellow): anything BIGGER than seen so far will no longer
+     alert, e.g. a real person walking right up to the camera. Only
+     accept these if you're sure nothing bigger is real.
+
+b) "Would you like to adjust Min % (smallest size seen minus a margin)?"
+
+   If Y, it asks for the margin:
+       Margin to take off (just press Enter for 5)
+   This is a percentage OF the smallest size, rounded down. With 5, a
+   smallest-seen of 1.49% gives a Min of 1.41%. (Percentage points
+   wouldn't work here: smallest sizes are often well under 1%, so
+   taking 5 points off would put almost every Min at 0%.)
+
+   It then lists the changes. Each is marked:
+   - RAISE (yellow): anything SMALLER than seen so far will no longer
+     alert, e.g. a person further away than usual. Good for stopping
+     specks and leaves, but check the smallest ones were real (mark
+     false ones in History as Wrongly Relevant first, patch 21).
+   - lower: the new Min is lower than now, so it lets more through.
+
+After each list it asks:  Change them? [A]ll / [O]ne by one / [N]o
+- A: changes all of them.
+- O: asks about each one: Y (yes), N (no) or Q (stop asking).
+- N, or just Enter: changes none of them.
+
+Only objects with at least 20 detections this month are offered, so a
+limit isn't set from just a few sightings. If a limit with fewer
+detections is BLOCKING a size that's been seen (it has advice), it's
+listed separately and you're asked "Include these too? (Y/N)". A Min is never set at or
+above that object's Max.
+
+Both margins default to what you used last time (5 the very first
+time). They're kept in your user profile, in
+%APPDATA%\AITool size report\settings.json, so unzipping a newer copy
+of the script keeps them.
+
+If you chose any changes, it checks AITool is closed. If it's still
+running, it asks you to close it (tray icon > Exit, and stop the AITool
+service if you use one) and press Enter, or type N to cancel.
+
+It then saves ONE backup of your settings file, named like
+    AITool.Settings.JSON.before-size-limits-2026-12-14_1530.bak
+in the same folder, makes all the chosen changes, and tells you to
+start AITool.
+
+To undo it:
+1. Close AITool completely.
+2. In File Explorer, open  C:\AI Tool\_Settings
+3. Delete AITool.Settings.JSON, then rename the backup to
+       AITool.Settings.JSON
+   (If Windows hides file extensions, turn them on first: View > Show >
+   File name extensions.)
+4. Start AITool.
+
+
+---------------------------------------------------------------------
+OPTIONS
+---------------------------------------------------------------------
+
+Each of these is ONE complete line: copy the whole line into PowerShell.
+It finds the script in Downloads by itself, then runs it with the
+option. You don't need to run anything from step 2 first.
+
+All cameras, every row (the same as step 2):
+
+     $R = (Get-ChildItem "$HOME\Downloads" -Recurse -Filter "AITool-size-limits.ps1" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName; powershell -ExecutionPolicy Bypass -File $R
+
+Only one camera (change Gate-Night to the camera you want):
+
+     $R = (Get-ChildItem "$HOME\Downloads" -Recurse -Filter "AITool-size-limits.ps1" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName; powershell -ExecutionPolicy Bypass -File $R -Camera "Gate-Night"
+
+Only the rows with advice:
+
+     $R = (Get-ChildItem "$HOME\Downloads" -Recurse -Filter "AITool-size-limits.ps1" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName; powershell -ExecutionPolicy Bypass -File $R -OnlyAdvice
+
+Just the report, without the questions about adjusting Max % and Min %:
+
+     $R = (Get-ChildItem "$HOME\Downloads" -Recurse -Filter "AITool-size-limits.ps1" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName; powershell -ExecutionPolicy Bypass -File $R -NoAdjust
+
+The report maximises its PowerShell window when it starts, as the
+table is wide. To leave the window as it is:
+
+     $R = (Get-ChildItem "$HOME\Downloads" -Recurse -Filter "AITool-size-limits.ps1" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName; powershell -ExecutionPolicy Bypass -File $R -NoMaximise
+
+Don't offer to open the pictures behind the advice:
+
+     $R = (Get-ChildItem "$HOME\Downloads" -Recurse -Filter "AITool-size-limits.ps1" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName; powershell -ExecutionPolicy Bypass -File $R -NoOpen
+
+Offer objects with fewer detections, e.g. 10 or more this month:
+
+     $R = (Get-ChildItem "$HOME\Downloads" -Recurse -Filter "AITool-size-limits.ps1" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName; powershell -ExecutionPolicy Bypass -File $R -MinDetections 10
+
+One camera, only the rows with advice:
+
+     $R = (Get-ChildItem "$HOME\Downloads" -Recurse -Filter "AITool-size-limits.ps1" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName; powershell -ExecutionPolicy Bypass -File $R -Camera "Gate-Night" -OnlyAdvice
+
+If your settings file isn't in C:\AI Tool\_Settings (change the path to
+where yours is):
+
+     $R = (Get-ChildItem "$HOME\Downloads" -Recurse -Filter "AITool-size-limits.ps1" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName; powershell -ExecutionPolicy Bypass -File $R -Settings "D:\AITool\_Settings\AITool.Settings.JSON"
+
+The camera name must match AITool exactly (capitals don't matter). Keep
+the quote marks around it, especially if the name has spaces.
+
+
+---------------------------------------------------------------------
+GOOD HABITS
+---------------------------------------------------------------------
+
+- After changing cameras or limits, press "Reset Size Stats (All
+  Cameras)" in any camera's relevant objects window (patch 20), then
+  wait a week or two of normal traffic before running the report.
+- Mark false alerts in History as "Wrongly Relevant" (patch 21). Their
+  sizes are then left out, so the figures show only real detections.
+- Change one limit at a time and watch it for a few days.
+
+
+---------------------------------------------------------------------
+IF SOMETHING GOES WRONG
+---------------------------------------------------------------------
+
+- "Settings file not found"
+  Your AITool folder isn't C:\AI Tool. Use the -Settings option above.
+
+- "Nothing to show."
+  No ticked objects have been seen since the last reset, or the
+  -Camera name doesn't match. Run it without -Camera.
+
+- Red text saying the script "cannot be loaded because running scripts
+  is disabled"
+  You left out "-ExecutionPolicy Bypass". Use the exact line in step 2.
+
+- MinSeenOn is blank
+  Normal until AITool (with patch 22) sees a new smallest size. Reset
+  the size stats to get dates for everything from then on.
+
+- The CSV won't save
+  Close "AITool size limits.csv" in Excel and run the report again.
+
+- "AITool is running" when adjusting
+  Close it completely (tray icon > Exit, stop the service), check Task
+  Manager, then press Enter.
+
+- AITool won't start, or settings look wrong, after adjusting
+  Put the backup back as in step 5, "To undo it".
+
+- PowerShell shows  >>  and waits
+  Something was pasted only partly. Press Ctrl+C and paste the line
+  again on its own.
