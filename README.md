@@ -30,16 +30,17 @@
 >
 >
 >
-> # AI Detection for Blue Iris
+# AI Detection for Blue Iris
 Alarm system for Blue Iris based on Artificial Intellience. Can send alerts to Telegram.
 
-This is the VorlonCD fork of gentlepumpkins awesome AITool project.   
+This is the Tinbum1 fork of the  awesome VorlonCD fork of gentlepumpkins AITool project.   
 
 Changes are listed in the commit history (hit ... for each to expand):
+https://github.com/Tinbum1/bi-aidetection/commits/master
 https://github.com/VorlonCD/bi-aidetection/commits/master
 
 ### Download
-https://github.com/VorlonCD/bi-aidetection/tree/master/src/UI/Installer
+https://github.com/Tinbum1/bi-aidetection/tree/master/src/UI/Installer
 
 ### Install guide and discussion
 https://ipcamtalk.com/threads/tool-tutorial-free-ai-person-detection-for-blue-iris.37330/
