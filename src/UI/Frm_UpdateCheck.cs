@@ -37,6 +37,7 @@ namespace AITool
         private void Frm_UpdateCheck_Load(object sender, EventArgs e)
         {
             Global_GUI.RestoreWindowState(this);
+            this.SetUpLabels();
 
 
 
@@ -57,18 +58,69 @@ namespace AITool
             public string Version = "";
         }
 
+        //Where to look for updates: the patched version's GitHub repository (AppSettings: UpdateCheckGitHubRepo),
+        //not VorlonCD's original, whose installer would replace the patched version with the unpatched 2.6.95.
+        private const string OriginalOwner = "VorlonCD";
+        private const string RepoName = "bi-aidetection";
+        private Release LatestPatched = null;
+
+        private string[] RepoParts()
+        {
+            string r = (AppSettings.Settings?.UpdateCheckGitHubRepo ?? "").Trim();
+            int gh = r.IndexOf("github.com/", StringComparison.OrdinalIgnoreCase);
+            if (gh >= 0)
+                r = r.Substring(gh + "github.com/".Length);
+            return r.Trim('/').Split('/');
+        }
+        private string ForkOwner
+        {
+            get
+            {
+                string[] p = this.RepoParts();
+                return p.Length > 0 && !string.IsNullOrWhiteSpace(p[0]) ? p[0].Trim() : "Tinbum1";
+            }
+        }
+        private string ForkRepo
+        {
+            get
+            {
+                string[] p = this.RepoParts();
+                return p.Length > 1 && !string.IsNullOrWhiteSpace(p[1]) ? p[1].Trim() : RepoName;
+            }
+        }
+        private string ForkUrl => $"https://github.com/{this.ForkOwner}/{this.ForkRepo}";
+
+        private void SetUpLabels()
+        {
+            this.label3.Text = "Latest patched release:";
+            this.label2.Text = "Original AITool (VorlonCD):";
+            this.bt_InstallBeta.Text = "Download";
+            this.bt_InstallBeta.Enabled = this.SetupAsset(this.LatestPatched) != null;
+            this.bt_installRelease.Visible = false;   //installing the original would remove the patches
+            this.linkLabelGithub.Text = "Patched version on GitHub";
+            this.linkLabelGithub.LinkClicked -= this.linkLabelGithub_LinkClicked;
+            this.linkLabelGithub.LinkClicked += this.linkLabelGithub_LinkClicked;
+            this.lbl_message.Text = "A newer patched version is available.";
+            this.toolTip1.SetToolTip(this.bt_InstallBeta, "Downloads the installer to your Downloads folder");
+            this.toolTip1.SetToolTip(this.linkLabelRelease, "The original, unpatched AITool. Installing it would remove the community fixes.");
+        }
+
+        private void linkLabelGithub_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
+        {
+            Global.OpenWithWindows(this.ForkUrl);
+        }
+
         private async void bt_check_Click(object sender, EventArgs e)
         {
-
             try
             {
-
+                this.SetUpLabels();
                 this.ControlBox = false;
 
                 Assembly CurAssm = Assembly.GetExecutingAssembly();
                 string AssemVer = CurAssm.GetName().Version.Major + "." + CurAssm.GetName().Version.Minor + "." + CurAssm.GetName().Version.Build;
                 CurrentVerTime = Global.RetrieveLinkerTimestamp();
-                lbl_CurrentVersion.Text = $"{AssemVer} ({CurrentVerTime.ToShortDateString()})";
+                lbl_CurrentVersion.Text = $"{AssemVer} patched (built {CurrentVerTime.ToShortDateString()})";
 
                 List<ReleaseNote> notes = new List<ReleaseNote>();
 
@@ -76,136 +128,81 @@ namespace AITool
                 bt_check.Enabled = false;
                 bt_check.Text = "Checking...";
 
-                //first get the most recent release:
                 if (client.IsNull())
-                    client = new GitHubClient(new ProductHeaderValue("AITOOL-VORLONCD"));
+                    client = new GitHubClient(new ProductHeaderValue("AITOOL-PATCHED"));
 
                 Log("Getting Github rate limits...");
-
-                var miscellaneousRateLimit = await client.Miscellaneous.GetRateLimits();
-
-                //  The "core" object provides your rate limit status except for the Search API.
-                var coreRateLimit = miscellaneousRateLimit.Resources.Core;
-
-                var howManyCoreRequestsCanIMakePerHour = coreRateLimit?.Limit;
-                var howManyCoreRequestsDoIHaveLeft = coreRateLimit?.Remaining;
-                var whenDoesTheCoreLimitReset = coreRateLimit?.Reset.ToLocalTime(); // UTC time
-
-                // the "search" object provides your rate limit status for the Search API.
-                var searchRateLimit = miscellaneousRateLimit.Resources.Search;
-
-                var howManySearchRequestsCanIMakePerMinute = searchRateLimit?.Limit;
-                var howManySearchRequestsDoIHaveLeft = searchRateLimit?.Remaining;
-                var whenDoesTheSearchLimitReset = searchRateLimit?.Reset.ToLocalTime(); // UTC time
-
-                Log($"Github>>     Max Core Requests per hour: {howManyCoreRequestsCanIMakePerHour}  (remaining={howManyCoreRequestsDoIHaveLeft} left)");
-                Log($"Github>> Max Search Requests per minute: {howManySearchRequestsCanIMakePerMinute}  (remaining={howManySearchRequestsDoIHaveLeft} left)");
-
-                //------------------------------
-                //Max Core=60/hr
-                //Max search=10/min
-                //WE USE ABOUT 20 CORE REQUESTS EACH UPDATE CHECK
-                //doesnt look like we actually use "SEARCH" requests for this update check -Vorlon
-                //------------------------------
-
-                if (howManyCoreRequestsDoIHaveLeft <= 1 && whenDoesTheCoreLimitReset.IsNotNull())
+                var coreRateLimit = (await client.Miscellaneous.GetRateLimits()).Resources.Core;
+                if (coreRateLimit != null && coreRateLimit.Remaining <= 3)
                 {
-                    string err = $"GitHub>> Please wait until after {whenDoesTheSearchLimitReset} to check for updates again.\r\n\r\n(CORE Limit={howManyCoreRequestsCanIMakePerHour}/hr, remaining={howManyCoreRequestsDoIHaveLeft})";
+                    string err = $"GitHub>> Please wait until after {coreRateLimit.Reset.ToLocalTime()} to check for updates again.\r\n\r\n(Limit={coreRateLimit.Limit}/hr, remaining={coreRateLimit.Remaining})";
                     Log(err);
                     MessageBox.Show(err, "GITHUB Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     return;
                 }
 
-                if (howManySearchRequestsDoIHaveLeft <= 1 && whenDoesTheSearchLimitReset.IsNotNull())
+                //---- the patched version's releases ----
+                Log($"Loading the patched releases from {this.ForkOwner}/{this.ForkRepo}...");
+                releases = await client.Repository.Release.GetAll(this.ForkOwner, this.ForkRepo);
+                List<Release> rels = releases.Where(r => !r.Draft && r.PublishedAt.HasValue).OrderByDescending(r => r.PublishedAt.Value).ToList();
+                this.LatestPatched = rels.FirstOrDefault();
+
+                if (this.LatestPatched == null)
                 {
-                    string err = $"GitHub>> Please wait until after {whenDoesTheSearchLimitReset} to check for updates again.\r\n\r\n(SEARCH Limit={howManySearchRequestsCanIMakePerMinute}/min, remaining={howManySearchRequestsDoIHaveLeft})";
-                    Log(err);
-                    MessageBox.Show(err, "GITHUB Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    return;
-                }
-
-                Log("Loading latest Github release...");
-
-                releases = await client.Repository.Release.GetAll("VorlonCD", "bi-aidetection");
-
-                //var assets = await client.rel Release.GetAllAssets("VorlonCD", "bi-aidetection", releases[0]);
-                //var myAsset_zipFile = assets[0];
-
-                string releasever = $"{releases[0].TagName} ({releases[0].PublishedAt.Value.LocalDateTime.ToShortDateString()})";
-                linkLabelRelease.Text = releasever;
-
-                ReleaseNote rn = new ReleaseNote();
-                rn.Date = releases[0].PublishedAt.Value.LocalDateTime;
-                rn.Title = releases[0].Name;
-                rn.Body = releases[0].Body;
-                rn.Version = releases[0].TagName;
-                rn.Type = "Release";
-                notes.Add(rn);
-
-
-
-                //get the latest beta version installer file
-                var repo = await client.Repository.Get("VorlonCD", "bi-aidetection");
-
-                var contents = await client.Repository.Content.GetAllContents("VorlonCD", "bi-aidetection", "src/UI/Installer");
-
-                //get the date on the file
-                var path = contents[0].Path; //"src/UI/Installer"; 
-                var branch = "master";
-
-                var request = new CommitRequest { Path = path, Sha = branch };
-
-                // find the latest commit to the file on a specific branch
-                var commitsForFile = await client.Repository.Commit.GetAll(repo.Id, request);
-                var mostRecentCommit = commitsForFile[0];
-                var authorDate = mostRecentCommit.Commit.Author.Date;
-                var fileEditDate = authorDate.LocalDateTime;
-
-                string ver = contents[0].Name.GetWord(".", ".exe");
-                string betaver = $"{ver} ({fileEditDate.ToShortDateString()})";
-                linkLabelBeta.Text = betaver;
-
-                if (CurAssm.GetName().Version < new Version(ver))
-                {
-                    lbl_message.Visible = true;
+                    linkLabelBeta.Text = "none published yet";
+                    lbl_message.Visible = false;
                 }
                 else
                 {
-                    lbl_message.Visible = false;
+                    DateTime pub = this.LatestPatched.PublishedAt.Value.LocalDateTime;
+                    linkLabelBeta.Text = $"{this.LatestPatched.TagName} ({pub.ToShortDateString()})";
+                    //The release is published a few minutes after its build, so allow a day before calling it newer
+                    lbl_message.Visible = pub > CurrentVerTime.AddDays(1);
                 }
+                bt_InstallBeta.Enabled = this.SetupAsset(this.LatestPatched) != null;
 
-                var commits = await client.Repository.Commit.GetAll("VorlonCD", "bi-aidetection");
-
-                for (int i = 0; i < commits.Count; i++)
+                foreach (Release r in rels.Take(10))
                 {
-                    if (commits[i].Commit.Author.Date > releases[0].PublishedAt.Value.LocalDateTime)
+                    notes.Add(new ReleaseNote
                     {
-                        rn = new ReleaseNote();
-                        rn.Date = commits[i].Commit.Author.Date.LocalDateTime;
-                        rn.Title = !commits[i].Label.IsNull() ? rn.Title : "";
-                        rn.Body = commits[i].Commit.Message;
-                        bool hasdash = rn.Body.TrimStart().StartsWith("-");
-                        bool hasstar = rn.Body.TrimStart().StartsWith("*");
-                        if (!hasdash && !hasstar)
-                            rn.Body = "* " + rn.Body.Trim();
-
-                        if (i == 0)
-                            rn.Version = ver;
-                        else
-                            rn.Version = "";
-
-                        rn.Type = "Commit";
-                        notes.Insert(0, rn);
-                    }
+                        Date = r.PublishedAt.Value.LocalDateTime,
+                        Title = r.Name ?? "",
+                        Body = r.Body ?? "",
+                        Version = r.TagName,
+                        Type = "Release"
+                    });
                 }
 
+                //changes in the patched repository since its latest release (not released yet)
+                DateTime since = this.LatestPatched?.PublishedAt?.LocalDateTime ?? DateTime.Now.AddDays(-60);
+                var commits = await client.Repository.Commit.GetAll(this.ForkOwner, this.ForkRepo, new ApiOptions { PageSize = 30, PageCount = 1 });
+                foreach (var c in commits)
+                {
+                    DateTime when = c.Commit.Author.Date.LocalDateTime;
+                    string msg = (c.Commit.Message ?? "").Trim();
+                    if (when <= since || msg.StartsWith("Merge ", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    if (!msg.StartsWith("-") && !msg.StartsWith("*"))
+                        msg = "* " + msg;
+                    notes.Add(new ReleaseNote { Date = when, Body = msg, Version = "not released yet", Type = "Commit" });
+                }
 
-                //sort by date
+                //---- the original, for information ----
+                try
+                {
+                    var orig = await client.Repository.Release.GetLatest(OriginalOwner, RepoName);
+                    linkLabelRelease.Text = $"{orig.TagName} ({orig.PublishedAt?.LocalDateTime.ToShortDateString()})";
+                }
+                catch (Exception ex)
+                {
+                    linkLabelRelease.Text = "(couldn't check)";
+                    Log("Debug: Original release check: " + ex.Msg());
+                }
+
                 notes = notes.OrderByDescending((d) => d.Date).ToList();
-
                 StringBuilder Markup = new StringBuilder();
-
-
+                if (notes.Count == 0)
+                    Markup.AppendLine($"No releases have been published on {this.ForkUrl} yet.");
                 foreach (var note in notes)
                 {
                     Markup.AppendLine($"{note.Version} ({note.Date}) {note.Title}");
@@ -214,29 +211,16 @@ namespace AITool
                     Markup.AppendLine("");
                     Markup.AppendLine("");
                 }
-
-                var html = Markdig.Markdown.ToHtml(Markup.ToString());
-
-
-                webBrowser1.DocumentText = html;
-
-
-
-                // get the download URL for this file on a specific branch
-                //var file = await client.Repository.Content.GetAllContentsByRef(repo.Id, path, branch);
-
-                bt_InstallBeta.Enabled = true;
-                bt_installRelease.Enabled = true;
-
-                //Setup the versions
-                //Version latestGitHubVersion = new Version(releases[0].TagName);
-                //Version localVersion = new Version("X.X.X");
-
-
+                webBrowser1.DocumentText = Markdig.Markdown.ToHtml(Markup.ToString());
+            }
+            catch (NotFoundException)
+            {
+                string err = $"Couldn't find {this.ForkUrl} on GitHub.\r\n\r\nIf the patched version is somewhere else, change UpdateCheckGitHubRepo in the settings file (owner/repo).";
+                Log("Error: " + err.Replace("\r\n", " "));
+                MessageBox.Show(err, "Check for updates", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             catch (Exception ex)
             {
-
                 Log("Error: " + ex.Msg());
                 MessageBox.Show("Error: " + ex.Message, "GITHUB API Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
@@ -248,53 +232,29 @@ namespace AITool
             }
         }
 
+        //the installer in a release: AIToolSetup.<version>-patched.exe (any .exe if it's named differently)
+        private ReleaseAsset SetupAsset(Release r)
+        {
+            if (r?.Assets == null)
+                return null;
+            return r.Assets.FirstOrDefault(a => a.Name.StartsWith("AIToolSetup", StringComparison.OrdinalIgnoreCase) && a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                ?? r.Assets.FirstOrDefault(a => a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
+        }
+
         private void linkLabelRelease_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
-            Global.OpenWithWindows("https://github.com/VorlonCD/bi-aidetection/releases");
+            Global.OpenWithWindows($"https://github.com/{OriginalOwner}/{RepoName}/releases");
         }
 
         private void linkLabelBeta_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
-            Global.OpenWithWindows("https://github.com/VorlonCD/bi-aidetection/tree/master/src/UI/Installer");
+            Global.OpenWithWindows(this.LatestPatched?.HtmlUrl ?? this.ForkUrl + "/releases");
         }
 
-        private async void bt_installRelease_Click(object sender, EventArgs e)
+        private void bt_installRelease_Click(object sender, EventArgs e)
         {
-            try
-            {
-                using Global_GUI.CursorWait cw = new Global_GUI.CursorWait();
-
-                bt_installRelease.Enabled = false;
-                bt_installRelease.Text = "Working";
-
-                string filename = Path.Combine(Directory.GetCurrentDirectory(), releases[0].Assets[0].Name);
-
-                if (!System.IO.File.Exists(filename))
-                {
-                    var response = await client.Connection.Get<object>(new Uri(releases[0].Assets[0].Url), new Dictionary<string, string>(), "application/octet-stream");
-                    System.IO.File.WriteAllBytes(filename, (byte[])response.Body);
-
-                }
-
-                ExploreFile(filename);
-                Global.OpenWithWindows(filename);
-
-                this.DialogResult = DialogResult.OK;
-                this.Close();
-                //if (filename.Has(".exe"))
-
-            }
-            catch (Exception ex)
-            {
-
-                MessageBox.Show("Error: " + ex.Message, "Error downloading", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-            finally
-            {
-                bt_installRelease.Enabled = true;
-                bt_installRelease.Text = "Download";
-
-            }
+            //not used: the button is hidden, because installing the original would remove the patches
+            Global.OpenWithWindows($"https://github.com/{OriginalOwner}/{RepoName}/releases");
         }
 
         public bool ExploreFile(string filePath)
@@ -309,54 +269,56 @@ namespace AITool
             return true;
         }
 
+        //Downloads the latest patched installer to Downloads and shows it. It isn't run from here, because AITool
+        //has to be closed first (tray icon > Exit) so the installer can replace its files.
         private async void bt_InstallBeta_Click(object sender, EventArgs e)
         {
-
+            ReleaseAsset asset = this.SetupAsset(this.LatestPatched);
+            if (asset == null)
+            {
+                MessageBox.Show(this, "This release has no installer. Opening its page instead.", "Download", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                this.linkLabelBeta_LinkClicked(null, null);
+                return;
+            }
 
             try
             {
                 using Global_GUI.CursorWait cw = new Global_GUI.CursorWait();
-
                 bt_InstallBeta.Enabled = false;
-                bt_InstallBeta.Text = "Working";
+                bt_InstallBeta.Text = "Downloading";
 
-                //get the latest beta version installer file
-                var repo = await client.Repository.Get("VorlonCD", "bi-aidetection");
+                string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+                if (!Directory.Exists(folder))
+                    folder = Path.GetTempPath();
+                string filename = Path.Combine(folder, asset.Name);
 
-                var contents = await client.Repository.Content.GetAllContents("VorlonCD", "bi-aidetection", "src/UI/Installer");
-
-                //Octokit.ApiException: 'Unsupported 'Accept' header: 'application/octet-stream'. Must accept 'application/json'.'
-
-                string filename = Path.Combine(Directory.GetCurrentDirectory(), contents[0].Name);
-
-                if (!System.IO.File.Exists(filename))
+                using (System.Net.Http.HttpClient http = new System.Net.Http.HttpClient())
                 {
-                    var response = await client.Connection.Get<object>(new Uri(contents[0].DownloadUrl), new Dictionary<string, string>(), "application/octet-stream");
-
-                    System.IO.File.WriteAllBytes(filename, (byte[])response.Body);
-
+                    http.DefaultRequestHeaders.UserAgent.ParseAdd("AITOOL-PATCHED");
+                    byte[] data = await http.GetByteArrayAsync(asset.BrowserDownloadUrl);
+                    System.IO.File.WriteAllBytes(filename, data);
                 }
+                Log($"Downloaded {asset.Name} ({asset.Size / 1024 / 1024} MB) to {folder}");
+
                 ExploreFile(filename);
-                Global.OpenWithWindows(filename);
-                this.DialogResult = DialogResult.OK;
-                this.Close();
+                MessageBox.Show(this, $"Downloaded {asset.Name} to your Downloads folder.\r\n\r\n" +
+                    "To install it:\r\n1. Close AITool completely (tray icon > Exit).\r\n2. Run the installer.\r\n\r\n" +
+                    "Your settings, cameras and history are kept.", "Download", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
-
                 MessageBox.Show("Error: " + ex.Message, "Error downloading", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {
-                bt_InstallBeta.Enabled = true;
                 bt_InstallBeta.Text = "Download";
-
+                bt_InstallBeta.Enabled = this.SetupAsset(this.LatestPatched) != null;
             }
         }
 
         private void linkLabelReportIssue_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
-            Global.OpenWithWindows("https://github.com/VorlonCD/bi-aidetection/issues");
+            Global.OpenWithWindows(this.ForkUrl + "/issues");
         }
 
         private void linkLabelIPCam_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)

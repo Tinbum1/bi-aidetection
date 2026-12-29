@@ -148,6 +148,7 @@ namespace AITool
             public bool HistoryAutoRefresh = true;
             public bool HistoryStoreFalseAlerts = true;
             public bool HistoryStoreMaskedAlerts = true;
+            public string UpdateCheckGitHubRepo = "Tinbum1/bi-aidetection";   //Help > Check for updates: where the patched releases are (owner/repo)
             public bool HistoryStoreUnknownObjects = true;   //false: don't store pictures where every object found isn't in the camera's object list (e.g. only a 'Tv')
             public bool HistoryRestrictMinThresholdAtSource = true;
             public bool HistoryFilterRelevant = false;
