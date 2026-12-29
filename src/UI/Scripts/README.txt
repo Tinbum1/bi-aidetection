@@ -12,6 +12,10 @@ AITool's settings by themselves.
   object in every camera's Telegram, MQTT and Pushover lists (25% unless
   you say otherwise). On its own it only shows what would change; add
   -Apply, with AITool closed, to change it.
+- AITool-alert-restrictions.ps1: the alert report. Shows, per camera,
+  which Telegram, MQTT and Pushover object settings actually stop or
+  restrict alerts compared with the camera's main relevant objects list.
+  It only reads the settings, and opens a coloured report in your browser.
 
 Each has a HOW-TO next to it. To run one, in PowerShell:
 

@@ -67,7 +67,7 @@ Name: "portable"; Description: "Portable Installation"; Types: portable
 [Tasks]
 Name: "desktopicon"; Description: "Create a Desktop shortcut"; Components: full; Flags: unchecked
 Name: "startmenu"; Description: "Create a Start Menu entry"; Components: full
-Name: "scriptshortcuts"; Description: "Desktop shortcuts for the AITool scripts (size report, alert confidence)"; Flags: unchecked
+Name: "scriptshortcuts"; Description: "Desktop shortcuts for the AITool scripts (size report, alert confidence, alert report)"; Flags: unchecked
 [Run]
 Filename: "{app}\AITOOL.exe"; Flags: nowait postinstall skipifsilent
 
@@ -79,6 +79,7 @@ Name: "{group}\AITOOL"; Filename: "{app}\AITOOL.exe" ; Components: full; Tasks: 
 Name: "{userdesktop}\AITOOL"; Filename: "{app}\AITOOL.exe" ; Components: full; Tasks: desktopicon
 Name: "{userdesktop}\AITool size report"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\Scripts\AITool-size-limits.ps1"""; WorkingDir: "{app}\Scripts"; Tasks: scriptshortcuts
 Name: "{userdesktop}\AITool alert confidence"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\Scripts\AITool-set-alert-confidence.ps1"""; WorkingDir: "{app}\Scripts"; Tasks: scriptshortcuts
+Name: "{userdesktop}\AITool alert report"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\Scripts\AITool-alert-restrictions.ps1"""; WorkingDir: "{app}\Scripts"; Tasks: scriptshortcuts
 
 [Code]
 

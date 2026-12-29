@@ -185,7 +185,7 @@ namespace AITool
                 ContextMenuStrip scriptsMenu = new ContextMenuStrip();
                 scriptsMenu.Items.AddRange(this.ScriptMenuItems());
                 btScripts.Click += (o, a) => scriptsMenu.Show(btScripts, new System.Drawing.Point(0, btScripts.Height));
-                this.toolTip1.SetToolTip(btScripts, "Size report and alert confidence scripts");
+                this.toolTip1.SetToolTip(btScripts, "Size report, alert confidence and alert report scripts");
                 if (this.bt_CheckUpdates.Parent is TableLayoutPanel tlp)
                 {
                     TableLayoutPanelCellPosition pos = tlp.GetCellPosition(this.bt_CheckUpdates);
@@ -215,6 +215,7 @@ namespace AITool
             {
                 new ToolStripMenuItem("Size Report (object sizes and Min / Max %)...", null, (o, a) => this.RunScript("AITool-size-limits.ps1")),
                 new ToolStripMenuItem("Alert Confidence (Telegram, MQTT, Pushover minimums)...", null, (o, a) => this.RunScript("AITool-set-alert-confidence.ps1")),
+                new ToolStripMenuItem("Alert Report (which alert settings restrict alerts)...", null, (o, a) => this.RunScript("AITool-alert-restrictions.ps1")),
                 new ToolStripSeparator(),
                 new ToolStripMenuItem("Open Scripts Folder", null, (o, a) => Global.OpenWithWindows(ScriptsFolder))
             };

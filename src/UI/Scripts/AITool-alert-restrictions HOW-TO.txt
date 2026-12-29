@@ -1,0 +1,149 @@
+NOTE: from AITool patch 38 this script comes with AITool, in its Scripts
+folder (e.g. C:\AI Tool\Scripts), and is updated with each build.
+Run from there, it finds that AITool's settings by itself. In AITool it's
+under Scripts > Alert Report.
+
+=====================================================================
+AITool alert restrictions report (AITool-alert-restrictions.ps1)
+=====================================================================
+
+WHAT IT DOES
+
+Each camera has a MAIN relevant objects list, which decides what counts
+as an alert. Telegram, MQTT and Pushover each have their own list too.
+An alert is only sent by one of them if the object passes the main list
+AND that alert's own list.
+
+How the alert lists work:
+
+- Confidence: AITool keeps each alert list's confidence limits at least
+  as strict as the main list's, so these can only restrict.
+- Size limits and active times are NOT kept in step with the main list.
+  Stricter ones restrict; looser ones do nothing.
+- An object that's missing or unticked in an alert list is never sent
+  by that alert, as long as the list has at least one ticked object.
+- An alert list with NO ticked objects sends everything the main list
+  allows.
+- If the alert itself is switched off for a camera, nothing is sent.
+
+This script checks all of that, camera by camera, and shows only the
+settings that actually make a difference.
+
+It only READS the settings file. It never changes anything, so it's
+safe to run at any time, with AITool running or not.
+
+It also saves the results on your Desktop in two files:
+
+- AITool alert restrictions.html: the same coloured lines, as a web
+  page. It opens in your browser automatically when the report
+  finishes; double-click it any time to open it again, or print it
+  from the browser.
+- AITool alert restrictions.csv: the plain list, which opens in Excel
+  (Excel files can't hold the colours).
+
+
+---------------------------------------------------------------------
+1) UNZIP IT
+---------------------------------------------------------------------
+
+Unzip  aitool-alert-report.zip  into your Downloads folder.
+
+Windows often puts it in a folder inside a folder. That's fine: the
+command in step 2 finds the script wherever it is.
+
+
+---------------------------------------------------------------------
+2) RUN IT
+---------------------------------------------------------------------
+
+Open PowerShell (Start menu > type PowerShell > Windows PowerShell).
+You don't need "Run as administrator".
+
+Copy this whole line into PowerShell. It's ONE line: it finds the
+script in Downloads and runs it.
+
+     $R = (Get-ChildItem "$HOME\Downloads" -Recurse -Filter "AITool-alert-restrictions.ps1" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName; powershell -ExecutionPolicy Bypass -File $R
+
+("-ExecutionPolicy Bypass" lets Windows run this downloaded script just
+this once. It doesn't change any Windows setting.)
+
+It prints "Reading settings...", which can take up to 30 seconds, then
+the results for each camera, then where it saved the two files, and
+opens the coloured one in your browser.
+
+
+---------------------------------------------------------------------
+3) READING THE RESULTS
+---------------------------------------------------------------------
+
+Each line is:  Alert / Object: Effect - Detail
+
+The effects are:
+
+- NEVER SENT (yellow, dark gold in the web page): that object is never sent by that alert,
+  because it's missing or unticked in the alert's list. Fine if
+  that's what you want, e.g. no Telegram messages for cars.
+- RESTRICTED (white): that object is sent, but less often than the
+  main list allows. The detail says why: a higher minimum confidence,
+  a size limit, or fewer hours.
+- OFF (grey): that alert is switched off for the camera, so nothing
+  is sent by it at all.
+- no effect (grey, only with the ShowNoEffect option): the setting
+  makes no difference, e.g. a size limit looser than the main list.
+
+If nothing is listed for a camera, its alerts send everything its main
+list allows.
+
+To change one: Cameras tab > select the camera > open that alert's
+relevant objects list (in the Telegram, MQTT or Pushover settings for
+the camera) > change the object > Save.
+
+
+---------------------------------------------------------------------
+OPTIONS
+---------------------------------------------------------------------
+
+Each of these is ONE complete line: copy the whole line into PowerShell.
+
+Only one camera (change Gate-Night to the camera you want):
+
+     $R = (Get-ChildItem "$HOME\Downloads" -Recurse -Filter "AITool-alert-restrictions.ps1" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName; powershell -ExecutionPolicy Bypass -File $R -Camera "Gate-Night"
+
+Also show the settings that make no difference:
+
+     $R = (Get-ChildItem "$HOME\Downloads" -Recurse -Filter "AITool-alert-restrictions.ps1" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName; powershell -ExecutionPolicy Bypass -File $R -ShowNoEffect
+
+Don't open the coloured report in the browser automatically:
+
+     $R = (Get-ChildItem "$HOME\Downloads" -Recurse -Filter "AITool-alert-restrictions.ps1" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName; powershell -ExecutionPolicy Bypass -File $R -NoOpen
+
+If your settings file isn't in C:\AI Tool\_Settings (change the path to
+where yours is):
+
+     $R = (Get-ChildItem "$HOME\Downloads" -Recurse -Filter "AITool-alert-restrictions.ps1" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName; powershell -ExecutionPolicy Bypass -File $R -Settings "D:\AITool\_Settings\AITool.Settings.JSON"
+
+The camera name must match AITool exactly (capitals don't matter). Keep
+the quote marks around it.
+
+
+---------------------------------------------------------------------
+IF SOMETHING GOES WRONG
+---------------------------------------------------------------------
+
+- "Settings file not found"
+  Your AITool folder isn't C:\AI Tool. Use the -Settings option above.
+
+- Red text saying the script "cannot be loaded because running scripts
+  is disabled"
+  The "-ExecutionPolicy Bypass" part was left out. Use the exact line
+  in step 2.
+
+- PowerShell shows  >>  and waits
+  The line was pasted only partly. Press Ctrl+C and paste it again.
+
+- The CSV won't save
+  Close "AITool alert restrictions.csv" in Excel and run it again.
+
+- The coloured report opens in an app that isn't a browser
+  Right-click "AITool alert restrictions.html" on your Desktop >
+  Open with > choose Edge, Chrome or Firefox.

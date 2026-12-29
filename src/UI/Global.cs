@@ -62,9 +62,9 @@ namespace AITool
                     return false;
 
                 bool IsLink = target.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || target.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
-                if (!IsLink && !File.Exists(target))
+                if (!IsLink && !File.Exists(target) && !Directory.Exists(target))   //a file or a folder
                 {
-                    MessageBox.Show($"This file doesn't exist any more:\r\n{target}", "AITool", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show($"This doesn't exist any more:\r\n{target}", "AITool", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return false;
                 }
 
