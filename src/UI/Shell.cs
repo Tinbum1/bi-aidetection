@@ -429,8 +429,42 @@ namespace AITool
             }
         }
 
+        //---------------- History fills its tab (patch 42) ----------------
+        //The History list and picture (splitContainer2) are anchored to stretch with the window, but on a PC with
+        //different display scaling they could stay at their design size if the History tab wasn't showing when the
+        //window was first sized. Size them to the tab whenever it's shown or resized.
+        private void FitHistoryToTab()
+        {
+            try
+            {
+                if (this.tabHistory == null || this.splitContainer2 == null)
+                    return;
+                System.Drawing.Size cs = this.tabHistory.ClientSize;
+                if (cs.Width < 100 || cs.Height < 100)
+                    return;
+                int w = cs.Width - this.splitContainer2.Left - 2;
+                int h = cs.Height - this.splitContainer2.Top - 2;
+                if (w > 50 && h > 50 && (this.splitContainer2.Width != w || this.splitContainer2.Height != h))
+                    this.splitContainer2.Size = new System.Drawing.Size(w, h);
+            }
+            catch (Exception ex)
+            {
+                Log($"Debug: Sizing the History tab: {ex.Msg()}");
+            }
+        }
+
+        private void StartFitHistoryToTab()
+        {
+            this.tabHistory.Resize += (o, a) => this.FitHistoryToTab();
+            this.tabHistory.VisibleChanged += (o, a) => this.FitHistoryToTab();
+            this.tabControl1.SelectedIndexChanged += (o, a) => this.FitHistoryToTab();
+            this.Shown += (o, a) => this.FitHistoryToTab();
+            this.FitHistoryToTab();
+        }
+
         private async void Shell_Load(object sender, EventArgs e)
         {
+            this.StartFitHistoryToTab();
             this.StartUIContextGuard();
             this.StartSizeLearningTimer();
             this.StartUpdateCheckTimer();

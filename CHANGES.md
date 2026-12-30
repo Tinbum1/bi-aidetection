@@ -6,6 +6,7 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 
 - **Size learning (patch 40):** a camera can learn its objects' Min % / Max % by itself. Open Scripts > Size Learning, pick a camera (or all cameras) and tick "Learn size limits". While it learns, the limits don't block detections; every 10 minutes they're worked out from History (leaving out the odd extreme sizes), and the window shows each object's 5 largest and 5 smallest pictures, which can be opened with their box drawn and marked as wrong. When the days are up, the limits are set and learning switches itself off.
 - **Automatic update check (patch 41):** Check for updates can check by itself (Off / Daily / Weekly / Monthly), and a message says when a newer release is available, with the choice to download it, be reminded later, or skip that version.
+- **History fills the window (patch 42):** on PCs with display scaling other than 100%, the History list and picture now fill the window instead of staying small in the corner.
 
 ## All changes
 
@@ -510,6 +511,16 @@ AITool is minimised to the tray, the note comes from the tray icon
 instead (click it to open Check for updates). Builds made on your PC
 (3.0.0) aren't told about releases, as their number can't be
 compared; the check is just logged.
+
+
+### Patch 42: History fills the window
+
+On a PC with different display scaling (e.g. 125% or 150%), the
+History list and picture could stay small in the top-left corner
+instead of filling the window. Now AITool sizes them to the History
+tab whenever it's shown or the window changes size. (Drag the divider
+between the list and the picture to set the list's width; it's
+remembered.)
 
 ### Optional extras (not in the releases)
 
