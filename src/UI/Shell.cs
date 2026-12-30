@@ -430,22 +430,56 @@ namespace AITool
         }
 
         //---------------- History fills its tab (patch 42) ----------------
-        //The History list and picture (splitContainer2) are anchored to stretch with the window, but on a PC with
-        //different display scaling they could stay at their design size if the History tab wasn't showing when the
-        //window was first sized. Size them to the tab whenever it's shown or resized.
+        //The window, the History list and the picture are anchored to stretch with the window, but on some PCs
+        //they stay at their design size (for example when the History tab wasn't showing when the window was
+        //first sized, or after the font is changed at start-up). So each one is sized to what holds it, whenever
+        //the window, the tab or the split between the list and picture changes.
+        private bool HistoryLayoutLogged = false;
+
+        private static void FitToParent(System.Windows.Forms.Control ctl, int right, int bottom)
+        {
+            if (ctl == null || ctl.Parent == null)
+                return;
+            System.Drawing.Size cs = ctl.Parent.ClientSize;
+            if (cs.Width < 100 || cs.Height < 100)
+                return;
+            int w = cs.Width - ctl.Left - right;
+            int h = cs.Height - ctl.Top - bottom;
+            if (w > 50 && h > 50 && (ctl.Width != w || ctl.Height != h))
+                ctl.Size = new System.Drawing.Size(w, h);
+        }
+
         private void FitHistoryToTab()
         {
             try
             {
-                if (this.tabHistory == null || this.splitContainer2 == null)
+                if (this.WindowState == System.Windows.Forms.FormWindowState.Minimized)
                     return;
-                System.Drawing.Size cs = this.tabHistory.ClientSize;
-                if (cs.Width < 100 || cs.Height < 100)
+                if (this.tabControl1 == null || this.tabHistory == null || this.splitContainer2 == null)
                     return;
-                int w = cs.Width - this.splitContainer2.Left - 2;
-                int h = cs.Height - this.splitContainer2.Top - 2;
-                if (w > 50 && h > 50 && (this.splitContainer2.Width != w || this.splitContainer2.Height != h))
-                    this.splitContainer2.Size = new System.Drawing.Size(w, h);
+
+                //The tabs fill the window above the status bar
+                int status = (this.statusStrip1 != null && this.statusStrip1.Visible) ? this.statusStrip1.Height : 0;
+                FitToParent(this.tabControl1, 0, status);
+
+                //The list and picture fill the History tab
+                FitToParent(this.splitContainer2, 2, 2);
+
+                //The picture fills its side, under the objects line
+                FitToParent(this.pictureBox1, 2, 2);
+                if (this.lbl_objects != null && this.lbl_objects.Parent != null)
+                {
+                    int lw = this.lbl_objects.Parent.ClientSize.Width - this.lbl_objects.Left - 2;
+                    if (lw > 50 && this.lbl_objects.Width != lw)
+                        this.lbl_objects.Width = lw;
+                }
+
+                //Say once what sizes were used, so a problem can be found from the log
+                if (!this.HistoryLayoutLogged && this.tabHistory.Visible)
+                {
+                    this.HistoryLayoutLogged = true;
+                    Log($"History layout: window {this.ClientSize.Width}x{this.ClientSize.Height}, tabs {this.tabControl1.Width}x{this.tabControl1.Height}, History tab {this.tabHistory.ClientSize.Width}x{this.tabHistory.ClientSize.Height}, list and picture {this.splitContainer2.Width}x{this.splitContainer2.Height}, picture {this.pictureBox1.Width}x{this.pictureBox1.Height}, scaling {this.DeviceDpi * 100 / 96}%");
+                }
             }
             catch (Exception ex)
             {
@@ -455,9 +489,12 @@ namespace AITool
 
         private void StartFitHistoryToTab()
         {
+            this.Resize += (o, a) => this.FitHistoryToTab();
             this.tabHistory.Resize += (o, a) => this.FitHistoryToTab();
             this.tabHistory.VisibleChanged += (o, a) => this.FitHistoryToTab();
             this.tabControl1.SelectedIndexChanged += (o, a) => this.FitHistoryToTab();
+            this.splitContainer2.SplitterMoved += (o, a) => this.FitHistoryToTab();
+            this.splitContainer2.Panel2.Resize += (o, a) => this.FitHistoryToTab();
             this.Shown += (o, a) => this.FitHistoryToTab();
             this.FitHistoryToTab();
         }

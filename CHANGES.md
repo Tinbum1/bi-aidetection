@@ -4,9 +4,8 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 
 ## Latest changes
 
-- **Size learning (patch 40):** a camera can learn its objects' Min % / Max % by itself. Open Scripts > Size Learning, pick a camera (or all cameras) and tick "Learn size limits". While it learns, the limits don't block detections; every 10 minutes they're worked out from History (leaving out the odd extreme sizes), and the window shows each object's 5 largest and 5 smallest pictures, which can be opened with their box drawn and marked as wrong. When the days are up, the limits are set and learning switches itself off.
-- **Automatic update check (patch 41):** Check for updates can check by itself (Off / Daily / Weekly / Monthly), and a message says when a newer release is available, with the choice to download it, be reminded later, or skip that version.
-- **History fills the window (patch 42):** on PCs with display scaling other than 100%, the History list and picture now fill the window instead of staying small in the corner.
+- **Download message stays on top (patch 36):** after Check for updates > Download, the "Downloaded ..." message now stays in front of the Downloads folder window instead of being hidden behind it.
+- **History fills the window (patch 42):** the window's tabs, the History list and the picture are now all sized to fill the window, and a "History layout:" line in the Log says what sizes were used.
 
 ## All changes
 

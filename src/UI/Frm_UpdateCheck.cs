@@ -391,7 +391,20 @@ namespace AITool
                 Log($"Downloaded {asset.Name} ({asset.Size / 1024 / 1024} MB) to {folder}");
 
                 ExploreFile(filename);
-                MessageBox.Show(this, $"Downloaded {asset.Name} to your Downloads folder.\r\n\r\n" +
+                //The Downloads folder opens a moment later and would cover the message, so the message is
+                //owned by an invisible always-on-top window, which keeps it above every other window.
+                using System.Windows.Forms.Form onTop = new System.Windows.Forms.Form
+                {
+                    TopMost = true,
+                    ShowInTaskbar = false,
+                    FormBorderStyle = System.Windows.Forms.FormBorderStyle.None,
+                    StartPosition = System.Windows.Forms.FormStartPosition.Manual,
+                    Location = this.Location,
+                    Size = new System.Drawing.Size(1, 1),
+                    Opacity = 0
+                };
+                onTop.Show();
+                MessageBox.Show(onTop, $"Downloaded {asset.Name} to your Downloads folder.\r\n\r\n" +
                     "To install it:\r\n1. Close AITool completely (tray icon > Exit).\r\n2. Run the installer.\r\n\r\n" +
                     "Your settings, cameras and history are kept.", "Download", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
