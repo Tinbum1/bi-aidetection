@@ -64,7 +64,7 @@ namespace AITool
         private const string RepoName = "bi-aidetection";
         private Release LatestPatched = null;
 
-        private string[] RepoParts()
+        private static string[] RepoParts()
         {
             string r = (AppSettings.Settings?.UpdateCheckGitHubRepo ?? "").Trim();
             int gh = r.IndexOf("github.com/", StringComparison.OrdinalIgnoreCase);
@@ -72,23 +72,23 @@ namespace AITool
                 r = r.Substring(gh + "github.com/".Length);
             return r.Trim('/').Split('/');
         }
-        private string ForkOwner
+        private static string ForkOwner
         {
             get
             {
-                string[] p = this.RepoParts();
+                string[] p = RepoParts();
                 return p.Length > 0 && !string.IsNullOrWhiteSpace(p[0]) ? p[0].Trim() : "Tinbum1";
             }
         }
-        private string ForkRepo
+        private static string ForkRepo
         {
             get
             {
-                string[] p = this.RepoParts();
+                string[] p = RepoParts();
                 return p.Length > 1 && !string.IsNullOrWhiteSpace(p[1]) ? p[1].Trim() : RepoName;
             }
         }
-        private string ForkUrl => $"https://github.com/{this.ForkOwner}/{this.ForkRepo}";
+        private static string ForkUrl => $"https://github.com/{ForkOwner}/{ForkRepo}";
 
         private void SetUpLabels()
         {
@@ -105,18 +105,19 @@ namespace AITool
             this.linkLabelBeta.Left = valueLeft;
             this.linkLabelRelease.Left = valueLeft;
             this.bt_InstallBeta.Text = "Download";
-            this.bt_InstallBeta.Enabled = this.SetupAsset(this.LatestPatched) != null;
+            this.bt_InstallBeta.Enabled = SetupAsset(this.LatestPatched) != null;
             this.bt_installRelease.Visible = false;   //installing the original would remove the patches
             this.linkLabelGithub.Text = "AITool on GitHub";
             this.linkLabelGithub.LinkClicked -= this.linkLabelGithub_LinkClicked;
             this.linkLabelGithub.LinkClicked += this.linkLabelGithub_LinkClicked;
             this.toolTip1.SetToolTip(this.bt_InstallBeta, "Downloads the installer to your Downloads folder");
             this.toolTip1.SetToolTip(this.linkLabelRelease, "VorlonCD's original AITool. Installing it would replace this version and remove its fixes.");
+            this.AddAutoCheckChoice();
         }
 
         private void linkLabelGithub_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
-            Global.OpenWithWindows(this.ForkUrl);
+            Global.OpenWithWindows(ForkUrl);
         }
 
         private async void bt_check_Click(object sender, EventArgs e)
@@ -151,8 +152,8 @@ namespace AITool
                 }
 
                 //---- the patched version's releases ----
-                Log($"Loading the releases from {this.ForkOwner}/{this.ForkRepo}...");
-                releases = await client.Repository.Release.GetAll(this.ForkOwner, this.ForkRepo);
+                Log($"Loading the releases from {ForkOwner}/{ForkRepo}...");
+                releases = await client.Repository.Release.GetAll(ForkOwner, ForkRepo);
                 List<Release> rels = releases.Where(r => !r.Draft && r.PublishedAt.HasValue).OrderByDescending(r => r.PublishedAt.Value).ToList();
                 this.LatestPatched = rels.FirstOrDefault();
 
@@ -167,7 +168,7 @@ namespace AITool
                     linkLabelBeta.Text = $"{this.LatestPatched.TagName} ({pub.ToShortDateString()})";
                     this.ShowUpToDate(CurAssm.GetName().Version, pub);
                 }
-                bt_InstallBeta.Enabled = this.SetupAsset(this.LatestPatched) != null;
+                bt_InstallBeta.Enabled = SetupAsset(this.LatestPatched) != null;
 
                 foreach (Release r in rels.Take(10))
                 {
@@ -183,7 +184,7 @@ namespace AITool
 
                 //changes in the patched repository since its latest release (not released yet)
                 DateTime since = this.LatestPatched?.PublishedAt?.LocalDateTime ?? DateTime.Now.AddDays(-60);
-                var commits = await client.Repository.Commit.GetAll(this.ForkOwner, this.ForkRepo, new ApiOptions { PageSize = 30, PageCount = 1 });
+                var commits = await client.Repository.Commit.GetAll(ForkOwner, ForkRepo, new ApiOptions { PageSize = 30, PageCount = 1 });
                 foreach (var c in commits)
                 {
                     DateTime when = c.Commit.Author.Date.LocalDateTime;
@@ -210,7 +211,7 @@ namespace AITool
                 notes = notes.OrderByDescending((d) => d.Date).ToList();
                 StringBuilder Markup = new StringBuilder();
                 if (notes.Count == 0)
-                    Markup.AppendLine($"No releases have been published on {this.ForkUrl} yet.");
+                    Markup.AppendLine($"No releases have been published on {ForkUrl} yet.");
                 foreach (var note in notes)
                 {
                     Markup.AppendLine($"{note.Version} ({note.Date}) {note.Title}");
@@ -223,7 +224,7 @@ namespace AITool
             }
             catch (NotFoundException)
             {
-                string err = $"Couldn't find {this.ForkUrl} on GitHub.\r\n\r\nIf the releases are somewhere else, change UpdateCheckGitHubRepo in the settings file (owner/repo).";
+                string err = $"Couldn't find {ForkUrl} on GitHub.\r\n\r\nIf the releases are somewhere else, change UpdateCheckGitHubRepo in the settings file (owner/repo).";
                 Log("Error: " + err.Replace("\r\n", " "));
                 MessageBox.Show(err, "Check for updates", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
@@ -240,16 +241,49 @@ namespace AITool
             }
         }
 
+        //The version in a release's installer name (AIToolSetup.3.3.21.exe), or null
+        public static System.Version ReleaseVersion(Release r)
+        {
+            System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(SetupAsset(r)?.Name ?? "", @"(\d+)\.(\d+)\.(\d+)");
+            return m.Success ? new System.Version(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value)) : null;
+        }
+
+        //For the automatic check: the newest published release and its version (one lookup on GitHub)
+        public static async Task<(Release release, System.Version version)> GetLatestReleaseAsync()
+        {
+            GitHubClient gh = new GitHubClient(new ProductHeaderValue("AITOOL-PATCHED"));
+            IReadOnlyList<Release> all = await gh.Repository.Release.GetAll(ForkOwner, ForkRepo, new ApiOptions { PageSize = 10, PageCount = 1 });
+            Release latest = all.Where(r => !r.Draft && r.PublishedAt.HasValue).OrderByDescending(r => r.PublishedAt.Value).FirstOrDefault();
+            return (latest, latest == null ? null : ReleaseVersion(latest));
+        }
+
+        //"Check automatically" (Off / Daily / Weekly / Monthly), added under the Check button
+        private ComboBox cbAutoCheck = null;
+        private void AddAutoCheckChoice()
+        {
+            if (this.cbAutoCheck != null)
+                return;
+            Label lbl = new Label { Text = "Check automatically:", AutoSize = true, Location = new System.Drawing.Point(this.bt_check.Left, this.bt_check.Bottom + 14) };
+            this.cbAutoCheck = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 90, Location = new System.Drawing.Point(this.bt_check.Left, lbl.Bottom + 4) };
+            this.cbAutoCheck.Items.AddRange(new object[] { "Off", "Daily", "Weekly", "Monthly" });
+            int d = AppSettings.Settings.UpdateAutoCheckDays;
+            this.cbAutoCheck.SelectedIndex = d <= 0 ? 0 : d <= 1 ? 1 : d <= 7 ? 2 : 3;
+            this.cbAutoCheck.SelectedIndexChanged += (o, a) =>
+            {
+                AppSettings.Settings.UpdateAutoCheckDays = new[] { 0, 1, 7, 30 }[this.cbAutoCheck.SelectedIndex];
+                AppSettings.SaveAsync(true);
+            };
+            this.toolTip1.SetToolTip(this.cbAutoCheck, "How often AITool looks for a newer release by itself, and tells you if there is one");
+            this.bt_check.Parent.Controls.Add(lbl);
+            this.bt_check.Parent.Controls.Add(this.cbAutoCheck);
+        }
+
         //Says whether this AITool is the latest release. The release's version comes from its installer's name
         //(AIToolSetup.3.3.21.exe); without one, the release date is compared with when this AITool was built.
         private void ShowUpToDate(System.Version current, DateTime published)
         {
             System.Version cur = new System.Version(current.Major, current.Minor, Math.Max(0, current.Build));
-            System.Version rel = null;
-            ReleaseAsset asset = this.SetupAsset(this.LatestPatched);
-            System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(asset?.Name ?? "", @"(\d+)\.(\d+)\.(\d+)");
-            if (m.Success)
-                rel = new System.Version(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value));
+            System.Version rel = ReleaseVersion(this.LatestPatched);
 
             string msg;
             bool newer;
@@ -289,7 +323,7 @@ namespace AITool
         }
 
         //the installer in a release: AIToolSetup.<version>.exe (any .exe if it's named differently)
-        private ReleaseAsset SetupAsset(Release r)
+        private static ReleaseAsset SetupAsset(Release r)
         {
             if (r?.Assets == null)
                 return null;
@@ -304,7 +338,7 @@ namespace AITool
 
         private void linkLabelBeta_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
-            Global.OpenWithWindows(this.LatestPatched?.HtmlUrl ?? this.ForkUrl + "/releases");
+            Global.OpenWithWindows(this.LatestPatched?.HtmlUrl ?? ForkUrl + "/releases");
         }
 
         private void bt_installRelease_Click(object sender, EventArgs e)
@@ -329,7 +363,7 @@ namespace AITool
         //has to be closed first (tray icon > Exit) so the installer can replace its files.
         private async void bt_InstallBeta_Click(object sender, EventArgs e)
         {
-            ReleaseAsset asset = this.SetupAsset(this.LatestPatched);
+            ReleaseAsset asset = SetupAsset(this.LatestPatched);
             if (asset == null)
             {
                 MessageBox.Show(this, "This release has no installer. Opening its page instead.", "Download", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -368,13 +402,13 @@ namespace AITool
             finally
             {
                 bt_InstallBeta.Text = "Download";
-                bt_InstallBeta.Enabled = this.SetupAsset(this.LatestPatched) != null;
+                bt_InstallBeta.Enabled = SetupAsset(this.LatestPatched) != null;
             }
         }
 
         private void linkLabelReportIssue_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
-            Global.OpenWithWindows(this.ForkUrl + "/issues");
+            Global.OpenWithWindows(ForkUrl + "/issues");
         }
 
         private void linkLabelIPCam_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)

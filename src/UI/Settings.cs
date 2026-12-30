@@ -156,7 +156,10 @@ namespace AITool
             public double LearnSizesTrimPercent = 2;
             public int LearnSizesMinDetections = 20;
             public bool LearnSizesActiveFirst = false;   //Size Learning's object list: active objects first, or alphabetical
-            public string UpdateCheckGitHubRepo = "Tinbum1/bi-aidetection";   //Help > Check for updates: where the patched releases are (owner/repo)
+            public string UpdateCheckGitHubRepo = "Tinbum1/bi-aidetection";
+            public int UpdateAutoCheckDays = 1;                      //check for a newer release every this many days (0 = off)
+            public DateTime UpdateLastAutoCheck = DateTime.MinValue;
+            public string UpdateSkipVersion = "";                    //"skip this version" in the update message   //Help > Check for updates: where the patched releases are (owner/repo)
             public bool HistoryStoreUnknownObjects = true;   //false: don't store pictures where every object found isn't in the camera's object list (e.g. only a 'Tv')
             public bool HistoryRestrictMinThresholdAtSource = true;
             public bool HistoryFilterRelevant = false;

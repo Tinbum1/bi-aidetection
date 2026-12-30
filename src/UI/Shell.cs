@@ -342,10 +342,98 @@ namespace AITool
             }
         }
 
+        //---------------- Automatic update check (patch 36) ----------------
+        //A couple of minutes after starting, then every half hour: if a check is due (Check for updates > Check
+        //automatically), look up the newest release, and say so if it's newer than this AITool.
+        private System.Windows.Forms.Timer UpdateCheckTimer = null;
+        private bool UpdateCheckBusy = false;
+        private string UpdateAvailableText = "";
+
+        private void StartUpdateCheckTimer()
+        {
+            this.UpdateCheckTimer = new System.Windows.Forms.Timer { Interval = 120000 };
+            this.UpdateCheckTimer.Tick += async (o, a) =>
+            {
+                this.UpdateCheckTimer.Interval = 30 * 60 * 1000;
+                await this.AutoCheckForUpdatesAsync();
+            };
+            this.UpdateCheckTimer.Start();
+            this.notifyIcon.BalloonTipClicked += (o, a) =>
+            {
+                if (this.UpdateAvailableText.IsNotEmpty())
+                    this.bt_CheckUpdates_Click(this, EventArgs.Empty);
+            };
+        }
+
+        private async Task AutoCheckForUpdatesAsync()
+        {
+            int days = AppSettings.Settings.UpdateAutoCheckDays;
+            if (this.UpdateCheckBusy || IsClosing || days <= 0 || (DateTime.Now - AppSettings.Settings.UpdateLastAutoCheck).TotalDays < days)
+                return;
+            this.UpdateCheckBusy = true;
+            try
+            {
+                AppSettings.Settings.UpdateLastAutoCheck = DateTime.Now;
+                AppSettings.SaveAsync(true);
+
+                System.Version an = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+                System.Version cur = new System.Version(an.Major, an.Minor, Math.Max(0, an.Build));
+                (Octokit.Release release, System.Version latest) = await Frm_UpdateCheck.GetLatestReleaseAsync();
+                if (release == null || latest == null)
+                {
+                    Log("Debug: Update check: no release with an installer found.");
+                    return;
+                }
+                if (cur.Build == 0)
+                {
+                    Log($"Update check: the latest release is {latest} (this is your own build, {cur}).");
+                    return;
+                }
+                if (latest <= cur)
+                {
+                    Log($"Update check: you're running the latest version ({cur}).");
+                    return;
+                }
+                if (AppSettings.Settings.UpdateSkipVersion == latest.ToString())
+                {
+                    Log($"Update check: {latest} is available, but you chose to skip it.");
+                    return;
+                }
+
+                this.UpdateAvailableText = $"AITool {latest} is available (you have {cur}).";
+                Log($"Update check: {this.UpdateAvailableText}");
+                if (!this.Visible || this.WindowState == FormWindowState.Minimized)
+                {
+                    //minimised to the tray: a note from the tray icon (clicking it opens Check for updates)
+                    if (this.notifyIcon.Visible)
+                        this.notifyIcon.ShowBalloonTip(20000, "AITool update", this.UpdateAvailableText + " Click here to see it.", ToolTipIcon.Info);
+                    return;
+                }
+                DialogResult r = MessageBox.Show(this, this.UpdateAvailableText + "\r\n\r\nYes: open Check for updates, to download it\r\nNo: remind me at the next check\r\nCancel: skip this version", "AITool update", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Information);
+                if (r == DialogResult.Yes)
+                    this.bt_CheckUpdates_Click(this, EventArgs.Empty);
+                else if (r == DialogResult.Cancel)
+                {
+                    AppSettings.Settings.UpdateSkipVersion = latest.ToString();
+                    AppSettings.SaveAsync(true);
+                    Log($"Update check: you chose to skip {latest}.");
+                }
+            }
+            catch (Exception ex)
+            {
+                Log($"Debug: Update check: {ex.Msg()}");
+            }
+            finally
+            {
+                this.UpdateCheckBusy = false;
+            }
+        }
+
         private async void Shell_Load(object sender, EventArgs e)
         {
             this.StartUIContextGuard();
             this.StartSizeLearningTimer();
+            this.StartUpdateCheckTimer();
             this.AddScriptMenus();
             //PlayOOG("D:\\TEMP\\AwACAgEAAxkBAAI7OGGhP0AhP-aBlubv3Vbq4OahTbkAAy4CAAJ59AlFMssC4x5Yy3wiBA.ogg");
 

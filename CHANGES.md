@@ -5,6 +5,7 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 ## Latest changes
 
 - **Size learning (patch 40):** a camera can learn its objects' Min % / Max % by itself. Open Scripts > Size Learning, pick a camera (or all cameras) and tick "Learn size limits". While it learns, the limits don't block detections; every 10 minutes they're worked out from History (leaving out the odd extreme sizes), and the window shows each object's 5 largest and 5 smallest pictures, which can be opened with their box drawn and marked as wrong. When the days are up, the limits are set and learning switches itself off.
+- **Automatic update check (patch 41):** Check for updates can check by itself (Off / Daily / Weekly / Monthly), and a message says when a newer release is available, with the choice to download it, be reminded later, or skip that version.
 
 ## All changes
 
@@ -494,6 +495,21 @@ limits for 7 days" (or "Start all cameras").
   switches itself off, and the window opens for that camera.
 "Set these limits now" sets the learned limits on a camera that isn't
 learning, from its last days of History.
+
+
+### Patch 41: Automatic update check
+
+Check for updates has "Check automatically: Off / Daily / Weekly /
+Monthly" (Daily to start with). A couple of minutes after AITool
+starts, and then whenever a check is due, it looks up the newest
+release (one quick lookup on GitHub). If it's newer than the AITool
+you're running, a message says so ("AITool 3.5.30 is available (you
+have 3.4.21)"): Yes opens Check for updates to download it, No
+reminds you at the next check, Cancel skips that version. When
+AITool is minimised to the tray, the note comes from the tray icon
+instead (click it to open Check for updates). Builds made on your PC
+(3.0.0) aren't told about releases, as their number can't be
+compared; the check is just logged.
 
 ### Optional extras (not in the releases)
 
