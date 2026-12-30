@@ -406,7 +406,7 @@ namespace AITool
                 onTop.Show();
                 DialogResult answer = MessageBox.Show(onTop, $"Downloaded {asset.Name} to your Downloads folder.\r\n\r\n" +
                     "Click OK to close AITool now, then run the installer.\r\n\r\n" +
-                    "Click Cancel to keep AITool running. To install later, close AITool first (tray icon > Exit), then run the installer.\r\n\r\n" +
+                    "Click Cancel to keep AITool running.\r\nTo install later, close AITool first (tray icon > Exit), then run the installer.\r\n\r\n" +
                     "Your settings, cameras and history are kept.", "Download", MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
 
                 //OK closes this window with OK, and Shell then closes AITool (saving its settings first)

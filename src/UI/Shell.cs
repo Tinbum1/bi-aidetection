@@ -445,9 +445,13 @@ namespace AITool
                 this.tabControl1.Dock = System.Windows.Forms.DockStyle.Fill;
                 this.tabControl1.BringToFront();
 
-                int top = Math.Max(this.toolStrip1.Bottom, this.toolStripContainer1.Bottom) + 3;
-                this.tabHistory.Padding = new System.Windows.Forms.Padding(2, top, 2, 2);
+                //The History toolbar sits along the top of the tab, and the list and picture fill the rest.
+                //(toolStripContainer1 is an empty leftover behind the toolbar; it's hidden so it can't cover it.)
+                this.toolStripContainer1.Visible = false;
+                this.tabHistory.Padding = new System.Windows.Forms.Padding(2, this.toolStrip1.Top, 2, 2);
+                this.toolStrip1.Dock = System.Windows.Forms.DockStyle.Top;
                 this.splitContainer2.Dock = System.Windows.Forms.DockStyle.Fill;
+                this.toolStrip1.BringToFront();
                 this.splitContainer2.BringToFront();
 
                 this.splitContainer2.Panel2.Padding = new System.Windows.Forms.Padding(this.pictureBox1.Left, this.lbl_objects.Bottom + 3, 2, 2);
