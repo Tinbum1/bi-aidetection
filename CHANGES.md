@@ -4,8 +4,7 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 
 ## Latest changes
 
-- **Download message stays on top (patch 36):** after Check for updates > Download, the "Downloaded ..." message now stays in front of the Downloads folder window instead of being hidden behind it.
-- **History fills the window (patch 42):** the window's tabs, the History list and the picture are now all sized to fill the window, and a "History layout:" line in the Log says what sizes were used.
+- **History fills the window (patch 42):** the window's tabs, the History list and the picture now fill the window at any size, including when it's maximised. Each time History is opened at a new window size, a "History layout:" line in the Log says what sizes were used.
 
 ## All changes
 

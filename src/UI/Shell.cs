@@ -430,73 +430,70 @@ namespace AITool
         }
 
         //---------------- History fills its tab (patch 42) ----------------
-        //The window, the History list and the picture are anchored to stretch with the window, but on some PCs
-        //they stay at their design size (for example when the History tab wasn't showing when the window was
-        //first sized, or after the font is changed at start-up). So each one is sized to what holds it, whenever
-        //the window, the tab or the split between the list and picture changes.
-        private bool HistoryLayoutLogged = false;
-
-        private static void FitToParent(System.Windows.Forms.Control ctl, int right, int bottom)
-        {
-            if (ctl == null || ctl.Parent == null)
-                return;
-            System.Drawing.Size cs = ctl.Parent.ClientSize;
-            if (cs.Width < 100 || cs.Height < 100)
-                return;
-            int w = cs.Width - ctl.Left - right;
-            int h = cs.Height - ctl.Top - bottom;
-            if (w > 50 && h > 50 && (ctl.Width != w || ctl.Height != h))
-                ctl.Size = new System.Drawing.Size(w, h);
-        }
-
-        private void FitHistoryToTab()
-        {
-            try
-            {
-                if (this.WindowState == System.Windows.Forms.FormWindowState.Minimized)
-                    return;
-                if (this.tabControl1 == null || this.tabHistory == null || this.splitContainer2 == null)
-                    return;
-
-                //The tabs fill the window above the status bar
-                int status = (this.statusStrip1 != null && this.statusStrip1.Visible) ? this.statusStrip1.Height : 0;
-                FitToParent(this.tabControl1, 0, status);
-
-                //The list and picture fill the History tab
-                FitToParent(this.splitContainer2, 2, 2);
-
-                //The picture fills its side, under the objects line
-                FitToParent(this.pictureBox1, 2, 2);
-                if (this.lbl_objects != null && this.lbl_objects.Parent != null)
-                {
-                    int lw = this.lbl_objects.Parent.ClientSize.Width - this.lbl_objects.Left - 2;
-                    if (lw > 50 && this.lbl_objects.Width != lw)
-                        this.lbl_objects.Width = lw;
-                }
-
-                //Say once what sizes were used, so a problem can be found from the log
-                if (!this.HistoryLayoutLogged && this.tabHistory.Visible)
-                {
-                    this.HistoryLayoutLogged = true;
-                    Log($"History layout: window {this.ClientSize.Width}x{this.ClientSize.Height}, tabs {this.tabControl1.Width}x{this.tabControl1.Height}, History tab {this.tabHistory.ClientSize.Width}x{this.tabHistory.ClientSize.Height}, list and picture {this.splitContainer2.Width}x{this.splitContainer2.Height}, picture {this.pictureBox1.Width}x{this.pictureBox1.Height}, scaling {this.DeviceDpi * 100 / 96}%");
-                }
-            }
-            catch (Exception ex)
-            {
-                Log($"Debug: Sizing the History tab: {ex.Msg()}");
-            }
-        }
+        //The window's tabs, the History list and the picture were anchored to stretch with the window, but on some
+        //PCs they stayed at an earlier size when the window was made bigger (for example maximised). Docking doesn't
+        //depend on remembered sizes, so they're docked instead: the tabs fill the window above the status bar, the
+        //list and picture fill the History tab under its toolbar, and the picture fills its half under the
+        //objects line.
+        private string HistoryLayoutLogged = "";
 
         private void StartFitHistoryToTab()
         {
-            this.Resize += (o, a) => this.FitHistoryToTab();
-            this.tabHistory.Resize += (o, a) => this.FitHistoryToTab();
-            this.tabHistory.VisibleChanged += (o, a) => this.FitHistoryToTab();
-            this.tabControl1.SelectedIndexChanged += (o, a) => this.FitHistoryToTab();
-            this.splitContainer2.SplitterMoved += (o, a) => this.FitHistoryToTab();
-            this.splitContainer2.Panel2.Resize += (o, a) => this.FitHistoryToTab();
-            this.Shown += (o, a) => this.FitHistoryToTab();
-            this.FitHistoryToTab();
+            try
+            {
+                //Filled controls must be in front, so the status bar and toolbars take their space first
+                this.tabControl1.Dock = System.Windows.Forms.DockStyle.Fill;
+                this.tabControl1.BringToFront();
+
+                int top = Math.Max(this.toolStrip1.Bottom, this.toolStripContainer1.Bottom) + 3;
+                this.tabHistory.Padding = new System.Windows.Forms.Padding(2, top, 2, 2);
+                this.splitContainer2.Dock = System.Windows.Forms.DockStyle.Fill;
+                this.splitContainer2.BringToFront();
+
+                this.splitContainer2.Panel2.Padding = new System.Windows.Forms.Padding(this.pictureBox1.Left, this.lbl_objects.Bottom + 3, 2, 2);
+                this.pictureBox1.Dock = System.Windows.Forms.DockStyle.Fill;
+                this.pictureBox1.BringToFront();
+            }
+            catch (Exception ex)
+            {
+                Log($"Debug: Docking the History tab: {ex.Msg()}");
+            }
+
+            this.splitContainer2.Panel2.Resize += (o, a) => this.FitHistoryLabel();
+            this.tabHistory.VisibleChanged += (o, a) => this.LogHistoryLayout();
+            this.tabControl1.SelectedIndexChanged += (o, a) => this.LogHistoryLayout();
+            this.Shown += (o, a) => this.LogHistoryLayout();
+            this.FitHistoryLabel();
+        }
+
+        //The objects line above the picture stretches across its half
+        private void FitHistoryLabel()
+        {
+            try
+            {
+                if (this.lbl_objects == null || this.lbl_objects.Parent == null)
+                    return;
+                int lw = this.lbl_objects.Parent.ClientSize.Width - this.lbl_objects.Left - 2;
+                if (lw > 50 && this.lbl_objects.Width != lw)
+                    this.lbl_objects.Width = lw;
+            }
+            catch { }
+        }
+
+        //Each time History is opened at a new window size, say what sizes were used, so a problem can be found from the log
+        private void LogHistoryLayout()
+        {
+            try
+            {
+                if (!this.tabHistory.Visible || this.WindowState == System.Windows.Forms.FormWindowState.Minimized)
+                    return;
+                string sizes = $"window {this.ClientSize.Width}x{this.ClientSize.Height} ({this.WindowState}), tabs {this.tabControl1.Width}x{this.tabControl1.Height}, History tab {this.tabHistory.ClientSize.Width}x{this.tabHistory.ClientSize.Height}, list and picture {this.splitContainer2.Width}x{this.splitContainer2.Height}, picture {this.pictureBox1.Width}x{this.pictureBox1.Height}, scaling {this.DeviceDpi * 100 / 96}%";
+                if (sizes == this.HistoryLayoutLogged)
+                    return;
+                this.HistoryLayoutLogged = sizes;
+                Log($"History layout: {sizes}");
+            }
+            catch { }
         }
 
         private async void Shell_Load(object sender, EventArgs e)
