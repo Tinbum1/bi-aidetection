@@ -1,10 +1,9 @@
-# AITool, with fixes and updates
+﻿# AITool, with fixes and updates
 
 This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (AITool) with fixes and updates. Downloads are on the [Releases](../../releases) page: the installer (with .NET included) or a zip.
 
 ## Latest changes
 
-- **Download runs the installer (patches 36 and 41):** after Check for updates > Download, clicking OK closes AITool and starts the installer for you. Cancel keeps AITool running and shows the installer in your Downloads folder. If the update doesn't get installed (for example the installer was cancelled), the next start of AITool says so and opens the Downloads folder with the installer selected.
 - **Ask before closing AITool (patch 3):** a new tick box on the Settings tab, next to "Minimize to Tray", turns the "Stop and close AI Tool?" question on or off. Before, once you'd answered "Confirm closing AI Tool every time?", it couldn't be changed.
 - **Other settings (patch 38):** a new "Other settings" button at the bottom of the Settings tab, for settings that were only in the settings file: how many days History is kept, your location for dusk and dawn (with a warning if it's still the default), a tick sound when a picture arrives, and the text size. The buttons along the bottom of the Settings tab are now evenly spaced.
 
