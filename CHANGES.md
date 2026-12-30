@@ -5,6 +5,7 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 ## Latest changes
 
 - **History fills the window (patch 42):** the window's tabs, the History list and the picture now fill the window at any size, including when it's maximised. Each time History is opened at a new window size, a "History layout:" line in the Log says what sizes were used.
+- **Download closes AITool for you (patch 36):** after Check for updates > Download, the message stays in front of the Downloads folder and says that clicking OK closes AITool so the installer can be run. Cancel keeps AITool running.
 
 ## All changes
 

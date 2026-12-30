@@ -404,9 +404,18 @@ namespace AITool
                     Opacity = 0
                 };
                 onTop.Show();
-                MessageBox.Show(onTop, $"Downloaded {asset.Name} to your Downloads folder.\r\n\r\n" +
-                    "To install it:\r\n1. Close AITool completely (tray icon > Exit).\r\n2. Run the installer.\r\n\r\n" +
-                    "Your settings, cameras and history are kept.", "Download", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                DialogResult answer = MessageBox.Show(onTop, $"Downloaded {asset.Name} to your Downloads folder.\r\n\r\n" +
+                    "Click OK to close AITool now, then run the installer.\r\n\r\n" +
+                    "Click Cancel to keep AITool running. To install later, close AITool first (tray icon > Exit), then run the installer.\r\n\r\n" +
+                    "Your settings, cameras and history are kept.", "Download", MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
+
+                //OK closes this window with OK, and Shell then closes AITool (saving its settings first)
+                if (answer == DialogResult.OK)
+                {
+                    Log("Closing AITool so the downloaded installer can be run.");
+                    this.DialogResult = DialogResult.OK;
+                    this.Close();
+                }
             }
             catch (Exception ex)
             {
