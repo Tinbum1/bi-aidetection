@@ -5,6 +5,8 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 ## Latest changes
 
 - **Download runs the installer (patches 36 and 41):** after Check for updates > Download, clicking OK closes AITool and starts the installer for you. Cancel keeps AITool running and shows the installer in your Downloads folder. If the update doesn't get installed (for example the installer was cancelled), the next start of AITool says so and opens the Downloads folder with the installer selected.
+- **Ask before closing AITool (patch 3):** a new tick box on the Settings tab, next to "Minimize to Tray", turns the "Stop and close AI Tool?" question on or off. Before, once you'd answered "Confirm closing AI Tool every time?", it couldn't be changed.
+- **Other settings (patch 38):** a new "Other settings" button at the bottom of the Settings tab, for settings that were only in the settings file: how many days History is kept, your location for dusk and dawn (with a warning if it's still the default), a tick sound when a picture arrives, and the text size. The buttons along the bottom of the Settings tab are now evenly spaced.
 
 ## All changes
 
@@ -28,7 +30,10 @@ to the log.
 
 When you close AITool it now waits for your settings to finish
 saving, so the settings file can't be left half-written.
-
+Also: the first time you close AITool it asks "Confirm closing AI
+Tool every time?", and there was nowhere to change the answer
+afterwards. The Settings tab now has "Ask before closing AITool"
+next to "Minimize to Tray" to turn the question on or off.
 
 ### Patch 4: Settings size
 
@@ -396,8 +401,10 @@ offered the unpatched 2.6.95 installer (which would remove all these
 fixes) and said nothing about new patched versions. Now it looks at
 the patched version's GitHub releases (Tinbum1/bi-aidetection):
 - "Latest release" shows the newest release, and "Download"
-  saves its installer to your Downloads folder and shows it. Close
-  AITool (tray icon > Exit) before running it.
+  saves its installer to your Downloads folder. A message (always
+  in front) then offers: OK closes AITool and runs the installer;
+  Cancel keeps AITool running and shows the installer in your
+  Downloads folder.
 - Next to Check it says "You're running the latest version" (in
   green), or "A newer version is available (3.3.25). Click Download."
   (in orange), going by the version in the release's installer name.
@@ -410,7 +417,6 @@ the patched version's GitHub releases (Tinbum1/bi-aidetection):
   repository. Donate still goes to VorlonCD.
 If the patched version moves, change "UpdateCheckGitHubRepo" in the
 settings file (owner/repo).
-
 
 ### Patch 37: Version 3
 
@@ -444,7 +450,13 @@ own PowerShell window.
 there answer N to its questions, or close AITool when it asks.)
 The installer can also make desktop shortcuts to them: tick
 "Desktop shortcuts for the AITool scripts".
-
+Also: an "Other settings" button there, for settings that were only
+in the settings file: how many days History is kept, your location
+for dusk and dawn (with a warning if it's still the default, the
+middle of the USA), a tick sound when a picture arrives, and the
+text size (after restarting AITool). The buttons along the bottom of
+the Settings tab (Reset, Updates, Scripts, Other settings, Save) are
+evenly spaced.
 
 ### Patch 39: History crash fix
 
@@ -509,14 +521,19 @@ AITool is minimised to the tray, the note comes from the tray icon
 instead (click it to open Check for updates). Builds made on your PC
 (3.0.0) aren't told about releases, as their number can't be
 compared; the check is just logged.
-
+After Download > OK, the next start checks the update was installed.
+If AITool is still the older version (for example the installer was
+cancelled), it says so and opens your Downloads folder with the
+installer selected.
 
 ### Patch 42: History fills the window
 
-On a PC with different display scaling (e.g. 125% or 150%), the
-History list and picture could stay small in the top-left corner
-instead of filling the window. Now AITool sizes them to the History
-tab whenever it's shown or the window changes size. (Drag the divider
+On some PCs the History list and picture stayed small in the
+top-left corner instead of filling the window, for example when the
+window was maximised. Now the window's tabs, the History toolbar, the
+list and the picture are docked, so they always fill the window.
+Each time History is opened at a new window size, a "History
+layout:" line in the Log says what sizes were used. (Drag the divider
 between the list and the picture to set the list's width; it's
 remembered.)
 

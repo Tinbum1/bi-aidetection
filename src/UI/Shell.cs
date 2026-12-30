@@ -194,21 +194,36 @@ namespace AITool
                 scriptsMenu.Items.AddRange(this.ScriptMenuItems());
                 btScripts.Click += (o, a) => scriptsMenu.Show(btScripts, new System.Drawing.Point(0, btScripts.Height));
                 this.toolTip1.SetToolTip(btScripts, "Size report, alert confidence and alert report scripts");
+                //and an "Other settings" button (settings that had no place on any screen)
+                System.Windows.Forms.Button btOther = new System.Windows.Forms.Button
+                {
+                    Text = "Other settings",
+                    AutoSize = true,
+                    MinimumSize = this.bt_CheckUpdates.Size,
+                    Height = this.bt_CheckUpdates.Height,
+                    UseVisualStyleBackColor = true
+                };
+                btOther.Click += (o, a) => this.ShowOtherSettings();
+                this.toolTip1.SetToolTip(btOther, "History days, location for dusk and dawn, tick sound, text size");
+
+                //The buttons along the bottom of the Settings tab each get a column of the same width, so
+                //they're evenly spaced: Reset, Updates, Scripts, Other settings, Save
                 if (this.bt_CheckUpdates.Parent is TableLayoutPanel tlp)
                 {
-                    TableLayoutPanelCellPosition pos = tlp.GetCellPosition(this.bt_CheckUpdates);
-                    tlp.Controls.Remove(this.bt_CheckUpdates);
-                    FlowLayoutPanel pair = new FlowLayoutPanel
+                    List<System.Windows.Forms.Control> buttons = new List<System.Windows.Forms.Control> { this.button3, this.bt_CheckUpdates, btScripts, btOther, this.BtnSettingsSave };
+                    tlp.SuspendLayout();
+                    foreach (System.Windows.Forms.Control b in buttons)
+                        if (b.Parent == tlp)
+                            tlp.Controls.Remove(b);
+                    tlp.ColumnStyles.Clear();
+                    tlp.ColumnCount = buttons.Count;
+                    for (int i = 0; i < buttons.Count; i++)
                     {
-                        AutoSize = true,
-                        AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink,
-                        WrapContents = false,
-                        Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom,
-                        Margin = System.Windows.Forms.Padding.Empty
-                    };
-                    pair.Controls.Add(this.bt_CheckUpdates);
-                    pair.Controls.Add(btScripts);
-                    tlp.Controls.Add(pair, pos.Column, pos.Row);
+                        tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F / buttons.Count));
+                        buttons[i].Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom;
+                        tlp.Controls.Add(buttons[i], i, 0);
+                    }
+                    tlp.ResumeLayout(true);
                 }
             }
             catch (Exception ex)
@@ -255,6 +270,122 @@ namespace AITool
             catch (Exception ex)
             {
                 MessageBox.Show(this, $"Couldn't start {fileName}:\r\n{ex.Message}", "Scripts", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        //"Other settings" (button at the bottom of the Settings tab): settings that were only in the settings file
+        private void ShowOtherSettings()
+        {
+            try
+            {
+                System.Globalization.CultureInfo inv = System.Globalization.CultureInfo.InvariantCulture;
+                using System.Windows.Forms.Form f = new System.Windows.Forms.Form
+                {
+                    Text = "Other settings",
+                    FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog,
+                    MaximizeBox = false,
+                    MinimizeBox = false,
+                    ShowInTaskbar = false,
+                    StartPosition = System.Windows.Forms.FormStartPosition.CenterParent,
+                    AutoSize = true,
+                    AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink,
+                    Font = this.Font,
+                    Padding = new System.Windows.Forms.Padding(12)
+                };
+                TableLayoutPanel t = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, Dock = DockStyle.Fill };
+                System.Windows.Forms.Label L(string text, bool bold = false) => new System.Windows.Forms.Label { Text = text, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new System.Windows.Forms.Padding(3, 8, 12, 3), Font = bold ? new System.Drawing.Font(f.Font, System.Drawing.FontStyle.Bold) : f.Font };
+                System.Windows.Forms.Label Note(string text, System.Drawing.Color colour) => new System.Windows.Forms.Label { Text = text, AutoSize = true, MaximumSize = new System.Drawing.Size(420, 0), ForeColor = colour, Margin = new System.Windows.Forms.Padding(3, 0, 3, 6) };
+                FlowLayoutPanel Row(params System.Windows.Forms.Control[] c) { FlowLayoutPanel r = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new System.Windows.Forms.Padding(0, 4, 0, 0) }; r.Controls.AddRange(c); return r; }
+
+                //History
+                NumericUpDown nudDays = new NumericUpDown { Minimum = 1, Maximum = 3650, Width = 70, Value = Math.Max(1, Math.Min(3650, AppSettings.Settings.MaxHistoryAgeDays)) };
+                t.Controls.Add(L("Keep History for:", true), 0, 0);
+                t.Controls.Add(Row(nudDays, L("days")), 1, 0);
+                t.Controls.Add(Note("Older pictures are removed from History (checked once a day). Size Learning works from History, so keep at least as many days as it learns for.", System.Drawing.Color.DimGray), 1, 1);
+
+                //Location
+                TextBox tbLat = new TextBox { Width = 100, Text = AppSettings.Settings.LocalLatitude.ToString(inv) };
+                TextBox tbLong = new TextBox { Width = 100, Text = AppSettings.Settings.LocalLongitude.ToString(inv) };
+                t.Controls.Add(L("Location for dusk and dawn:", true), 0, 2);
+                t.Controls.Add(Row(L("Latitude"), tbLat, L("Longitude"), tbLong), 1, 2);
+                bool locOK = Global.IsLatLongValid(AppSettings.Settings.LocalLatitude, AppSettings.Settings.LocalLongitude);
+                t.Controls.Add(Note(locOK ? "Used to work out sunrise and sunset for cameras with day and night times."
+                    : "This is still the default (the middle of the USA), so sunrise and sunset times are wrong. Enter your location, or set it in Blue Iris (Settings > Schedule) and AITool will use that.",
+                    locOK ? System.Drawing.Color.DimGray : System.Drawing.Color.DarkOrange), 1, 3);
+
+                //Tick
+                CheckBox cbTick = new CheckBox { Text = "Play a tick sound when a new picture arrives", AutoSize = true, Checked = AppSettings.Settings.Tick, Margin = new System.Windows.Forms.Padding(3, 8, 3, 3) };
+                t.Controls.Add(L("Tick sound:", true), 0, 4);
+                t.Controls.Add(cbTick, 1, 4);
+
+                //Text size
+                string fnt = AppSettings.Settings.DefaultFont.IsNotEmpty() ? AppSettings.Settings.DefaultFont.Trim() : "Segoe UI, 8.25pt";
+                string family = fnt.Split(',')[0].Trim();
+                System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(fnt, @"(\d+(\.\d+)?)\s*pt", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                string curSize = m.Success ? m.Groups[1].Value : "8.25";
+                ComboBox cmbSize = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 110 };
+                string[] sizes = { "8.25", "9", "10", "11", "12" };
+                foreach (string sz in sizes)
+                    cmbSize.Items.Add(sz == "8.25" ? "8.25 (normal)" : sz);
+                int sel = Array.IndexOf(sizes, curSize);
+                if (sel < 0) { cmbSize.Items.Add(curSize); sel = cmbSize.Items.Count - 1; }
+                cmbSize.SelectedIndex = sel;
+                t.Controls.Add(L("Text size:", true), 0, 5);
+                t.Controls.Add(Row(cmbSize, L("(after restarting AITool)")), 1, 5);
+
+                //OK / Cancel
+                System.Windows.Forms.Button ok = new System.Windows.Forms.Button { Text = "OK", Width = 80, Height = 28 };
+                System.Windows.Forms.Button cancel = new System.Windows.Forms.Button { Text = "Cancel", Width = 80, Height = 28, DialogResult = DialogResult.Cancel };
+                FlowLayoutPanel btns = Row(ok, cancel);
+                btns.Anchor = AnchorStyles.Right;
+                btns.Margin = new System.Windows.Forms.Padding(0, 12, 0, 0);
+                t.Controls.Add(btns, 1, 6);
+                f.AcceptButton = ok;
+                f.CancelButton = cancel;
+                f.Controls.Add(t);
+
+                ok.Click += (o, a) =>
+                {
+                    string latText = tbLat.Text.Trim().Replace(',', '.');
+                    string longText = tbLong.Text.Trim().Replace(',', '.');
+                    if (!double.TryParse(latText, System.Globalization.NumberStyles.Float, inv, out double lat) || lat < -90 || lat > 90 ||
+                        !double.TryParse(longText, System.Globalization.NumberStyles.Float, inv, out double lng) || lng < -180 || lng > 180)
+                    {
+                        MessageBox.Show(f, "The location should be two numbers, for example Latitude 53.84 and Longitude -0.43 (west of Greenwich is minus).", "Other settings", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+
+                    AppSettings.Settings.MaxHistoryAgeDays = (int)nudDays.Value;
+                    AppSettings.Settings.LocalLatitude = lat;
+                    AppSettings.Settings.LocalLongitude = lng;
+
+                    AppSettings.Settings.Tick = cbTick.Checked;
+                    if (cbTick.Checked && AITOOL.TickImageAddedPlayer == null && AppSettings.Settings.TickImageAddedSoundFile.IsNotEmpty())
+                    {
+                        string soundfile = Global.FindSoundFile(AppSettings.Settings.TickImageAddedSoundFile);
+                        if (System.IO.File.Exists(soundfile))
+                        {
+                            AITOOL.TickImageAddedPlayer = new System.Media.SoundPlayer(soundfile);
+                            AITOOL.TickImageAddedPlayer.Load();
+                        }
+                        else
+                            Log($"Warn: Could not find the tick sound file {AppSettings.Settings.TickImageAddedSoundFile}.");
+                    }
+
+                    string newSize = sizes.Length > cmbSize.SelectedIndex ? sizes[cmbSize.SelectedIndex] : curSize;
+                    AppSettings.Settings.DefaultFont = $"{family}, {newSize}pt";
+
+                    Log($"Other settings saved: History kept {AppSettings.Settings.MaxHistoryAgeDays} days, location {lat.ToString(inv)}, {lng.ToString(inv)}, tick sound {(cbTick.Checked ? "on" : "off")}, text size {newSize}pt.");
+                    AppSettings.SaveAsync(true);
+                    f.DialogResult = DialogResult.OK;
+                    f.Close();
+                };
+
+                f.ShowDialog(this);
+            }
+            catch (Exception ex)
+            {
+                Log($"Error: Other settings: {ex.Msg()}");
             }
         }
 
@@ -850,6 +981,8 @@ namespace AITool
             this.cb_send_pushover_errors.Checked = AppSettings.Settings.send_pushover_errors;
             this.cbStartWithWindows.Checked = AppSettings.Settings.startwithwindows;
             this.cbMinimizeToTray.Checked = AppSettings.Settings.MinimizeToTray;
+            this.EnsureAskBeforeCloseBox();
+            this.cbAskBeforeClose.Checked = AppSettings.Settings.close_instantly <= 0;   //-1 = not asked yet | 0 = ask | 1 = don't ask
 
             this.tb_username.Text = AppSettings.Settings.DefaultUserName;
             this.tb_password.Text = AppSettings.Settings.DefaultPasswordEncrypted.Decrypt();
@@ -3909,6 +4042,11 @@ namespace AITool
             AppSettings.Settings.send_pushover_errors = this.cb_send_pushover_errors.Checked;
             AppSettings.Settings.startwithwindows = this.cbStartWithWindows.Checked;
             AppSettings.Settings.MinimizeToTray = this.cbMinimizeToTray.Checked;
+            this.EnsureAskBeforeCloseBox();
+            if (!this.cbAskBeforeClose.Checked)
+                AppSettings.Settings.close_instantly = 1;
+            else if (AppSettings.Settings.close_instantly == 1)
+                AppSettings.Settings.close_instantly = 0;
 
             AppSettings.Settings.DefaultUserName = this.tb_username.Text.Trim();
             AppSettings.Settings.DefaultPasswordEncrypted = this.tb_password.Text.Trim().Encrypt();
@@ -6618,6 +6756,37 @@ namespace AITool
             {
                 this.notifyIcon.ContextMenuStrip.Show();
             }
+        }
+
+        //Settings tab: "Ask before closing AITool", next to "Minimize to Tray". The answer to "Confirm closing
+        //AI Tool every time?" (the first time AITool is closed) is saved as close_instantly, and this tick box
+        //turns it on and off again.
+        private System.Windows.Forms.CheckBox cbAskBeforeClose = null;
+
+        private void EnsureAskBeforeCloseBox()
+        {
+            if (this.cbAskBeforeClose != null)
+                return;
+            this.cbAskBeforeClose = new System.Windows.Forms.CheckBox
+            {
+                AutoSize = true,
+                Text = "Ask before closing AITool",
+                Margin = new System.Windows.Forms.Padding(16, 3, 3, 3),
+                UseVisualStyleBackColor = true
+            };
+            System.Windows.Forms.FlowLayoutPanel flow = new System.Windows.Forms.FlowLayoutPanel
+            {
+                AutoSize = true,
+                AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink,
+                WrapContents = false,
+                Anchor = System.Windows.Forms.AnchorStyles.Left,
+                Margin = new System.Windows.Forms.Padding(0),
+                Padding = new System.Windows.Forms.Padding(0)
+            };
+            this.dbLayoutPanel9.Controls.Remove(this.cbMinimizeToTray);
+            flow.Controls.Add(this.cbMinimizeToTray);
+            flow.Controls.Add(this.cbAskBeforeClose);
+            this.dbLayoutPanel9.Controls.Add(flow, 1, 0);
         }
 
         private void exitToolStripMenuItem_Click(object sender, EventArgs e)
