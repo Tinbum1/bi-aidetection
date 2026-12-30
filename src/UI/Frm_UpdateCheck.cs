@@ -93,14 +93,23 @@ namespace AITool
         private void SetUpLabels()
         {
             this.label3.Text = "Latest release:";
-            this.label2.Text = "Original AITool (VorlonCD):";
+            this.label2.Text = "Original (VorlonCD):";
+            //labels lined up on the left, and the values in a column just after the widest label (a longer label
+            //was cut off by its link before)
+            const int labelLeft = 12;
+            this.label1.Left = labelLeft;
+            this.label3.Left = labelLeft;
+            this.label2.Left = labelLeft;
+            int valueLeft = labelLeft + Math.Max(this.label1.PreferredWidth, Math.Max(this.label2.PreferredWidth, this.label3.PreferredWidth)) + 6;
+            this.lbl_CurrentVersion.Left = valueLeft;
+            this.linkLabelBeta.Left = valueLeft;
+            this.linkLabelRelease.Left = valueLeft;
             this.bt_InstallBeta.Text = "Download";
             this.bt_InstallBeta.Enabled = this.SetupAsset(this.LatestPatched) != null;
             this.bt_installRelease.Visible = false;   //installing the original would remove the patches
             this.linkLabelGithub.Text = "AITool on GitHub";
             this.linkLabelGithub.LinkClicked -= this.linkLabelGithub_LinkClicked;
             this.linkLabelGithub.LinkClicked += this.linkLabelGithub_LinkClicked;
-            this.lbl_message.Text = "A newer version is available.";
             this.toolTip1.SetToolTip(this.bt_InstallBeta, "Downloads the installer to your Downloads folder");
             this.toolTip1.SetToolTip(this.linkLabelRelease, "VorlonCD's original AITool. Installing it would replace this version and remove its fixes.");
         }
@@ -156,8 +165,7 @@ namespace AITool
                 {
                     DateTime pub = this.LatestPatched.PublishedAt.Value.LocalDateTime;
                     linkLabelBeta.Text = $"{this.LatestPatched.TagName} ({pub.ToShortDateString()})";
-                    //The release is published a few minutes after its build, so allow a day before calling it newer
-                    lbl_message.Visible = pub > CurrentVerTime.AddDays(1);
+                    this.ShowUpToDate(CurAssm.GetName().Version, pub);
                 }
                 bt_InstallBeta.Enabled = this.SetupAsset(this.LatestPatched) != null;
 
@@ -195,7 +203,7 @@ namespace AITool
                 }
                 catch (Exception ex)
                 {
-                    linkLabelRelease.Text = "(couldn't check)";
+                    linkLabelRelease.Text = "Link";   //opens his releases page
                     Log("Debug: Original release check: " + ex.Msg());
                 }
 
@@ -230,6 +238,54 @@ namespace AITool
                 bt_check.Enabled = true;
                 bt_check.Text = "Check";
             }
+        }
+
+        //Says whether this AITool is the latest release. The release's version comes from its installer's name
+        //(AIToolSetup.3.3.21.exe); without one, the release date is compared with when this AITool was built.
+        private void ShowUpToDate(System.Version current, DateTime published)
+        {
+            System.Version cur = new System.Version(current.Major, current.Minor, Math.Max(0, current.Build));
+            System.Version rel = null;
+            ReleaseAsset asset = this.SetupAsset(this.LatestPatched);
+            System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(asset?.Name ?? "", @"(\d+)\.(\d+)\.(\d+)");
+            if (m.Success)
+                rel = new System.Version(int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), int.Parse(m.Groups[3].Value));
+
+            string msg;
+            bool newer;
+            if (cur.Build == 0)
+            {
+                //built on a PC (only GitHub builds stamp their build number in), so its number can't be compared
+                msg = rel != null ? $"This is your own build ({cur}). The latest release is {rel}." : $"This is your own build ({cur}).";
+                newer = false;
+            }
+            else if (rel != null)
+            {
+                if (cur == rel)
+                {
+                    msg = "You're running the latest version.";
+                    newer = false;
+                }
+                else if (rel > cur)
+                {
+                    msg = $"A newer version is available ({rel}). Click Download.";
+                    newer = true;
+                }
+                else
+                {
+                    msg = $"This build ({cur}) is newer than the latest release ({rel}).";
+                    newer = false;
+                }
+            }
+            else
+            {
+                //The release is published a few minutes after its build, so allow a day before calling it newer
+                newer = published > CurrentVerTime.AddDays(1);
+                msg = newer ? "A newer version is available. Click Download." : "You're running the latest version (going by its date).";
+            }
+            lbl_message.Text = msg;
+            lbl_message.ForeColor = newer ? System.Drawing.Color.DarkOrange : System.Drawing.Color.Green;
+            lbl_message.Visible = true;
         }
 
         //the installer in a release: AIToolSetup.<version>.exe (any .exe if it's named differently)

@@ -38,7 +38,7 @@
 [Setup]
 AppName=AITOOL
 AppVerName=AITOOL {#ShorterAppVersion}
-AppPublisher=VorlonCD, with community fixes
+AppPublisher=VorlonCD, with fixes and updates
 AppVersion={#ShorterAppVersion}
 VersionInfoVersion={#ShortAppVersion}
 DefaultDirName={code:GetInstallationPath}

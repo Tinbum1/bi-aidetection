@@ -84,6 +84,34 @@ jobs:
             *.zip
             *.exe
 
+      - name: Release notes (the release text, plus "Latest changes" from CHANGES.md)
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $notes = @'
+          AITool built from this repository: VorlonCD/bi-aidetection with fixes and updates.
+          The source code for this build is this repository at this tag (GPL v2).
+
+          Which download?
+          - AIToolSetup.<version>.exe: an installer, with .NET included (nothing else to install).
+            It keeps your settings, and installs into the folder AITool last ran from.
+          - AITool-...-selfcontained.zip: runs as is (bigger download).
+          - AITool-....zip: needs the free .NET Desktop Runtime installed.
+
+          To install from a zip: close AITool, back up your AITool folder, then unzip over it.
+          Your settings, cameras and history are not in the zip and are not touched.
+          Windows may show "Windows protected your PC": click "More info" > "Run anyway" (the build is not code-signed).
+          '@
+          if (Test-Path CHANGES.md) {
+            $c = Get-Content CHANGES.md -Raw
+            $m = [regex]::Match($c, '(?ms)^## Latest changes[^\n]*\n(.*?)(?=^## |\z)')
+            if ($m.Success -and $m.Groups[1].Value.Trim()) {
+              $notes += "`n`n## What's new`n`n" + $m.Groups[1].Value.Trim()
+            }
+            $notes += "`n`nEvery change so far: [CHANGES.md](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGES.md)"
+          }
+          Set-Content -Path release-notes.md -Value $notes -Encoding utf8
+
       - name: Publish a Release (only for tags starting with v)
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
@@ -92,16 +120,4 @@ jobs:
             *.zip
             *.exe
           generate_release_notes: true
-          body: |
-            AITool built from this repository, which is VorlonCD/bi-aidetection plus community fixes.
-            The source code for this build is this repository at this tag (GPL v2).
-
-            Which download?
-            - AIToolSetup.<version>.exe: an installer, with .NET included (nothing else to install).
-              It keeps your settings, and installs into the folder AITool last ran from.
-            - AITool-...-selfcontained.zip: runs as is (bigger download).
-            - AITool-....zip: needs the free .NET Desktop Runtime installed.
-
-            To install from a zip: close AITool, back up your AITool folder, then unzip over it.
-            Your settings, cameras and history are not in the zip and are not touched.
-            Windows may show "Windows protected your PC": click "More info" > "Run anyway" (the build is not code-signed).
+          body_path: release-notes.md

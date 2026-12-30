@@ -1,0 +1,475 @@
+# AITool, with fixes and updates
+
+This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (AITool) with fixes and updates. Downloads are on the [Releases](../../releases) page: the installer (with .NET included) or a zip.
+
+## Latest changes
+
+- **Start-up fix (patch 39):** the window thread's synchronization context is put back after the splash screen, which stops the History list crashes, History pictures that stopped changing, and the crash after Settings > Save.
+- **Check for updates (patch 36):** says whether you're running the latest version ("You're running the latest version" in green, or "A newer version is available (x.y.z). Click Download." in orange); builds made on a PC say "This is your own build". The labels are lined up on the left, "Original (VorlonCD)" isn't cut off any more, and "(couldn't check)" is now "Link".
+- **Wording:** the release page and the installer say "with fixes and updates".
+- **This file:** CHANGES.md lists every change, and each release page shows its latest changes.
+
+## All changes
+
+Each numbered change is one patch to the original code, oldest first.
+
+### Patch 1: Crop fix
+
+Stops the error "Crop rectangle should be smaller than the source
+bounds" when looking at detections.
+
+
+### Patch 2: Mask message
+
+When you create a static mask (Prediction Details > right-click >
+Create Static Masks), a window now opens saying whether it worked
+for each object, and if not, why and what to do. It's also written
+to the log.
+
+
+### Patch 3: Shutdown save
+
+When you close AITool it now waits for your settings to finish
+saving, so the settings file can't be left half-written.
+
+
+### Patch 4: Settings size
+
+Removes hundreds of duplicate entries that had built up in the
+settings, making the settings file about 95% smaller and saving much
+faster. Saving is also made crash-proof.
+
+
+### Patch 5: Masks and log
+
+Masks are kept inside the picture, a mix-up of image width/height is
+fixed, and the log no longer shows the wrong camera name next to
+some errors.
+
+
+### Patch 6: Updates
+
+Updates the image library AITool uses (security fixes).
+
+
+### Patch 7: Mask list clean
+
+Finishes the job of patch 4: the dynamic-mask object lists are now
+cleaned of duplicates too (they were most of what was left: about 8
+MB of 12 MB).
+
+
+### Patch 8: Calculations
+
+Fixes several sums: the images-per-minute figure (drifted lower
+every day AITool ran, and missed images that didn't wait in the
+queue), history items per minute, object size % for boxes past the
+image edge, and the overlap % used to match masks (wrong for boxes
+of different shapes).
+
+
+### Patch 9: DeepStack tab
+
+Hides the DeepStack tab when the old (discontinued) DeepStack
+Windows app isn't installed. If it IS installed, the tab stays.
+DeepStack-TYPE AI servers (CodeProject.AI, NCS2...) keep working as
+before.
+
+
+### Patch 10: Save clash
+
+Stops two settings saves that happen at the same moment from
+clashing ("...JSON.tmp is being used by another process" in the log,
+followed by "reverting to backup copy"). Fixes a gap left by patch
+4. Also retries a save that fails with "Collection was modified",
+which happens when a save runs while an image is being checked
+against a camera's masks.
+
+
+### Patch 11: Plate size
+
+License plates are no longer thrown out by the camera's MINIMUM size
+limits ("TooSmallPercent" in the log). A plate is only about 0.5% of
+the picture, so with a camera Min % of 1 every plate was dropped
+even though the plate reader had read it. Maximum limits and
+everything else still apply to plates.
+
+
+### Patch 12: History picture
+
+The History tab picture always fits its space. Before, making the
+AITool window smaller could leave part of the picture cut off at the
+side.
+
+
+### Patch 13: History refresh
+
+Stops the History list sometimes freezing (new detections no longer
+appearing, filters doing nothing) until AITool is restarted. One
+failed list update used to leave it stuck; now any error is logged
+and the next refresh carries on.
+
+
+### Patch 14: Always refine
+
+Adds a box to Edit AI Server, under "Use as Refinement Server".
+Cameras you type there ALWAYS use that server, even if nothing was
+detected first. Made for reading number plates at night, when only
+the plate and headlights show and no car is found. The box starts
+empty, and while it's empty nothing changes.
+
+
+### Patch 15: Skip masked
+
+Adds a tickbox to Edit AI Server, under "Use as Refinement Server":
+"Skip objects that are already masked". When ticked, that server
+isn't asked about detections that match an existing dynamic or
+static mask, such as a parked car, so it isn't kept busy re-reading
+the same plate. New objects are still sent, and the mask history is
+counted exactly as before. Unticked (the default), nothing changes.
+
+
+### Patch 16: Object lists
+
+Two fixes to the relevant objects lists:
+- They no longer fill up with duplicates (some had four or five
+  "Person" entries). Existing duplicates (same name AND same active
+  times) are tidied up on the next start, keeping the entry AITool
+  was using.
+- The same object can be listed more than once with DIFFERENT times,
+  e.g. "Person" sunrise-sunset at 62% and "Person" sunset-sunrise at
+  50%. AITool now uses the entry whose time covers NOW. Before, it
+  always used the first one, even outside its times.
+
+
+### Patch 17: Nothing found
+
+The face server answers "No face found in image" as a FAILURE.
+AITool counted that as the server erroring and rested it for 30
+seconds, so the next images with a person waited 30 seconds and
+logged "REFINEMENT AI Server timed out, but only '0' of '1'
+available". "No face/plates/objects found" now counts as a normal
+"found nothing" result.
+
+
+### Patch 18: History mask
+
+When nothing is selected in the History list (e.g. after changing a
+filter), the previous image's yellow mask no longer stays on screen
+by itself.
+
+
+### Patch 19: Stats graphs
+
+The Stats tab's Timeline and Confidence graphs:
+- "Reset Stats" now restarts the graphs too (they count history from
+  the reset onwards; nothing is deleted).
+- A camera shows only its OWN history ("Gate" no longer includes
+  "Gate-Close", "Gate-Night"...).
+- History is read in the background and at most every 10 seconds, so
+  the window no longer shows "Not Responding" while the Stats tab is
+  open.
+- Both graphs describe their axes, in the same font.
+
+
+### Patch 20: Size stats
+
+AITool records the smallest, average and largest size of each object
+on each camera. Adds two buttons to the relevant objects window
+(next to Reset and Add Defaults): "Reset Size Stats" clears them for
+that list, "Reset Size Stats (All Cameras)" for every list on every
+camera. Limits and other settings are not changed. Also fixes the
+average reading too low after a restart.
+
+
+### Patch 21: Wrongly relevant
+
+Right-click a History image > "Mark as Wrongly Relevant" (or
+Unmark). Marked images are shown struck through in orange; History
+Filters can hide them or show only them. They count as false alerts
+in the Stats graphs and are left out of the size figures (those
+objects' sizes are rebuilt from History without them). Each one is
+listed in MarkedFalseAlerts.csv in the _Settings folder.
+
+
+### Patch 22: Min seen time
+
+Records WHEN each object's smallest size was seen (the largest
+already had a time), so it can be looked up in History. Used by the
+size report script.
+
+
+### Patch 23: Sizes not masked
+
+Object sizes (smallest, average, largest) are only recorded for
+detections that are NOT masked. Before, a masked object such as a
+parked car still counted, because sizes were recorded before the
+masks were checked. A masked object can never alert, so its size
+shouldn't affect the limits you set. The History rebuild (patch 21)
+leaves masked detections out too.
+
+
+### Patch 24: Load custom models
+
+CodeProject.AI's YOLOv8 module starts with an empty list of custom
+models (such as the license-plate model the plate reader uses). It
+only fills that list when something asks for it at
+/v1/vision/custom/list. Blue Iris asks when it starts, but AITool
+never did, so after CodeProject.AI restarted, custom models weren't
+found until something else asked. AITool now asks each
+CodeProject.AI server for the list: before the first image it sends
+there, every 10 minutes after that (in case CodeProject.AI has
+restarted), and straight away if the last request to that server
+failed (at most once every 30 seconds). It's a tiny request, and
+each one is noted in the log as "Asked ... for its custom model
+list" (at Debug level).
+If a picture still gets "No custom models found" (it arrived in the
+seconds just after CodeProject.AI restarted), AITool asks for the
+list straight away and sends that picture once more, so it isn't
+lost. Several pictures arriving at once share one request. This is
+logged at Info level, as "Trying this image again" and "worked on
+the second try".
+
+
+### Patch 25: Open files and links
+
+Right-clicking an image in History and choosing "View Image" crashed
+AITool ("...is not a valid application for this OS platform"). On
+.NET 8, opening a file needs an extra setting the old code didn't
+have, so Windows tried to RUN the picture as a program. Fixed there
+and in every other place AITool opens a file or a web link (the log
+file, the errors list, help and update links). If the picture has
+since been deleted, it now says so instead of crashing.
+
+
+### Patch 26: History size column
+
+Adds a "Size" column to History, straight after Detections. It
+shows how big each object was as a % of the picture, largest first
+(e.g. "98.87% Car, 1.3% Person"): the same % that the camera's
+Min/Max size limits and the size report use. Click the column
+heading to sort by the largest size, e.g. to find the one the size
+report mentions. Older entries that don't record the picture size
+show nothing. Adding a column resets the History column widths and
+order once.
+
+
+### Patch 27: History filter words
+
+The History filters "Only People", "Only Vehicles" and "Only
+Animals" looked for words anywhere in the Detections text, so
+"irrelevant" counted as a vehicle (it contains "van"), and "carrot"
+as a car. They now match whole words only, and this also corrects
+rows already in History.
+
+
+### Patch 28: Keep size records
+
+The size report's largest and smallest sizes go back a long way,
+but History is cleaned out, so the picture behind a figure could be
+gone, and a false one could never be marked as wrongly relevant.
+AITool now remembers which picture set each object's largest and
+smallest size, keeps a copy of it in _Settings\SizeRecords, and
+never cleans that History entry out while it holds the record (if
+the original picture is deleted, the entry uses the copy). When a
+bigger or smaller one replaces it, the copy is deleted at the next
+History clean. For records from before this patch, AITool looks for
+the picture in History and keeps it if it's still there.
+Also fixes History's regular clean-up, which never ran: it was
+meant to run every 24 hours (HistoryHoursBetweenCleaning) but only
+ran when AITool started.
+
+
+### Patch 29: Skip unknown objects
+
+Adds "Store Unknown Objects" to the History Settings menu (ticked
+by default). Untick it and pictures where every object found isn't
+in that camera's object list (e.g. only a whole-picture "Tv") are
+no longer stored in History. A picture with a Tv and a Car is still
+stored, and so is anything that alerted. Pictures already in
+History stay until they're cleaned out as normal.
+
+
+### Patch 30: Refinement race fix
+
+Fixes "URL request for REFINEMENT AI Server timed out, but only '0'
+of '1' available" while the refinement server was actually idle.
+Whether a refinement server could be used for a picture was kept in
+one flag on the server, shared by every picture: when another
+picture looked for a refinement server at the same moment, it reset
+the flag, and this picture waited the full 30 seconds and then went
+without. Each picture now keeps its own list. Also, refinement could
+be skipped without a word if another picture was counting the
+servers at that moment; that's fixed too.
+
+
+### Patch 31: Min/Max check
+
+A Max lower than its Min could be saved (e.g. an object's size Max
+5% with Min 10%), and then that object could never trigger. Now:
+- In Relevant Objects, if Max is lower than Min (confidence or size
+  %), the change isn't saved: the previous values are put back and
+  a message says why. To raise both, change Max first; to lower
+  both, change Min first.
+- In the camera's prediction limits window, Save says what to
+  correct and stays open (for width, height and size, a Max of 0
+  still means "no limit" there).
+- Settings that are already the wrong way round are repaired when
+  AITool starts (confidence Max set to 100%, size Min/Max swapped).
+  A window then lists each one (camera, list and object, and what
+  was changed), and it's also written to the log.
+
+
+### Patch 32: Object masks
+
+Each camera's image mask applies to every object (apart from any
+set to "Object Ignores Image Mask"). Now each object can also have
+its own mask, which masks only that object: e.g. the road for "Car"
+(parked and passing cars ignored) while people on the road still
+alert, or a hedge that blows about for "Person" only.
+In the mask editor (Cameras > Edit image mask), choose "Mask for:"
+at the top: "Everything (normal mask)" or "<object> only". Paint and
+save each one as usual. The list shows which objects have a mask.
+An object's own mask applies even if that object ignores the normal
+mask. Object masks are saved next to the normal mask, e.g.
+Gate_1920x1080.obj-car.bmp. (History's picture only shows the
+normal mask.)
+
+
+### Patch 33: Type filters
+
+In History Filters, "Only People", "Only Animals" and "Only
+Vehicles" become one choice each, with a type:
+- People: Off, Any, Person or Face.
+- Animals: Off, Any, Dog, Cat, Bird, Fox, Deer, Rabbit, Squirrel,
+  Hedgehog, Badger, Horse, Sheep, Cow or Pig.
+- Vehicles: Off, Any, Car, Truck, Bus, Van, Motorcycle, Bicycle,
+  Boat, Train or Airplane. ("Truck" includes pickup trucks,
+  "Motorcycle" motorbikes.)
+Off = not filtering, Any = any of that kind. The menu shows the
+choice (e.g. "Vehicles: Car") and is ticked when it's on.
+Also fixes "Only Masked", "Hide Marked Wrongly Relevant" and "Only
+Marked Wrongly Relevant", which did nothing if they were the only
+filter ticked.
+
+
+### Patch 34: Mark single objects
+
+When a picture has more than one relevant object and only one is
+wrong (e.g. a real Person and a wrong Car), "Mark as Wrongly
+Relevant" in History's right-click menu becomes a sub-menu: "Whole
+picture", or one entry per relevant object, with its confidence,
+size and where it is in the picture (e.g. "Car 65%, 2.31% of
+picture, bottom left"). Click an object to mark it; click it again
+to unmark it. Then:
+- The picture still counts as a real alert.
+- Only the marked object is left out of the size stats (and so out
+  of the size limits report).
+- MarkedFalseAlerts.csv lists just that object.
+- The row shows orange in italics (a whole marked picture is orange
+  and crossed out). "Only Marked Wrongly Relevant" shows it;
+  "Hide Marked Wrongly Relevant" still only hides whole pictures.
+Marking every relevant object is the same as marking the whole
+picture. The sub-menu only appears when one picture is selected;
+with several selected, the menu marks whole pictures as before.
+
+
+### Patch 35: Installer
+
+Only matters if you want a setup .exe (e.g. for people downloading
+your version from GitHub). The installer script that comes with
+AITool packed an old Debug build and checked for .NET 8 only. Now
+src\AITool.Setup\BUILD.bat makes AIToolSetup.<version>.exe
+from the Release build, for whichever .NET (8 or 10) UI.csproj uses,
+and checks for the matching .NET Desktop Runtime when installing.
+The installer is saved in src\AITool.Setup\Output (ignored by git).
+The GitHub build makes its installer from the self-contained build
+instead, with .NET included, so it doesn't need the .NET Desktop
+Runtime on the PC (add /DSELFCONTAINED to ISCC to do the same).
+(Ignore src\UI\Installer\AIToolSetup.2.6.95.exe: that's the
+original, unpatched 2024 installer.)
+It keeps your _Settings folder, and installs into the folder AITool
+last ran from.
+
+
+### Patch 36: Check for updates
+
+Help > Check for updates looked at VorlonCD's original AITool, so it
+offered the unpatched 2.6.95 installer (which would remove all these
+fixes) and said nothing about new patched versions. Now it looks at
+the patched version's GitHub releases (Tinbum1/bi-aidetection):
+- "Latest release" shows the newest release, and "Download"
+  saves its installer to your Downloads folder and shows it. Close
+  AITool (tray icon > Exit) before running it.
+- Next to Check it says "You're running the latest version" (in
+  green), or "A newer version is available (3.3.25). Click Download."
+  (in orange), going by the version in the release's installer name.
+- Release Notes lists the patched releases, and any changes not
+  released yet.
+- "Original (VorlonCD)" still shows his latest release (or "Link"
+  if it can't be checked), as a link only: there's no Install
+  button for it any more.
+- "Report Issue" and "AITool on GitHub" go to the patched
+  repository. Donate still goes to VorlonCD.
+If the patched version moves, change "UpdateCheckGitHubRepo" in the
+settings file (owner/repo).
+
+
+### Patch 37: Version 3
+
+The version number was stuck at 2.6.95 (VorlonCD raised it with a
+Visual Studio add-on). Now it's 3.0: builds on your PC are 3.0.0,
+and each GitHub build stamps its build number in, e.g. 3.0.42, so
+each release and its installer (AIToolSetup.3.0.42.exe) has its own
+number. A release tagged e.g. v3.1 is numbered 3.1.<build number>.
+AITool keeps some things in the registry under its version number
+(a backup of the settings, the folder it last ran from, window
+positions). The first time 3.0 runs it copies them from 2.6, so
+nothing is lost. The installer also finds the folder AITool last ran
+from under the old version number.
+
+
+### Patch 38: Scripts
+
+The size report (AITool-size-limits.ps1), the alert confidence
+script (AITool-set-alert-confidence.ps1) and the alert report
+(AITool-alert-restrictions.ps1) become part of AITool, in a new
+src\UI\Scripts folder with their HOW-TOs. Each build copies them
+into the program's Scripts folder, so installing AITool (the
+Copy-Item in step 8, the installer or a zip) puts them in
+C:\AI Tool\Scripts, and they're on GitHub with the rest.
+Run from there, they find that AITool's settings by themselves.
+In AITool they're also under "Scripts": a button next to "Updates"
+(bottom of the Settings tab), History's right-click menu, and the tray
+icon's menu (when AITool is minimised to the tray). Each opens in its
+own PowerShell window.
+(The size report only changes limits with AITool closed, so from
+there answer N to its questions, or close AITool when it asks.)
+The installer can also make desktop shortcuts to them: tick
+"Desktop shortcuts for the AITool scripts".
+
+
+### Patch 39: History crash fix
+
+AITool could close by itself a few seconds or minutes after starting
+("Operations that change non-concurrent collections must have
+exclusive access" in Windows' Application log), History pictures
+could stop changing when you clicked a row (the mask stayed on the
+old camera), and Settings > Save could close AITool ("Interface not
+registered").
+The cause: while AITool started, an Application.DoEvents() (to draw
+the splash screen) ran before the main message loop, and when it
+ended Windows Forms took the window thread's synchronization context
+away. Without it, code that waits for something carries on on a
+background thread, and changed the History list and the Settings tab
+from there. Now AITool puts it back straight after, checks for it
+every half second (logging "Warn: The window's synchronization
+context was missing" if it ever has to put it back), and the History
+list and Save make their changes on the window's own thread.
+Also: AITool warned about a second copy only if it was started from
+the same folder. Now it warns about any other AITool that's running,
+wherever it was started from (e.g. an old copy elsewhere).
+
+### Optional extras (not in the releases)
+
+- **Training data:** collects pictures marked as wrongly relevant, to train a better AI model later.
