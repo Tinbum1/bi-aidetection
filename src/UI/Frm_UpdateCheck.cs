@@ -359,6 +359,33 @@ namespace AITool
             return true;
         }
 
+        //Starts the installer once this AITool has closed, so the installer can replace its files. A hidden
+        //PowerShell waits for this process to end (up to 2 minutes), then starts the installer, which asks
+        //Windows for permission as usual. Returns false if that couldn't be started.
+        public static bool StartInstallerAfterExit(string installer)
+        {
+            try
+            {
+                int pid = Environment.ProcessId;
+                string path = installer.Replace("'", "''");
+                string cmd = $"Wait-Process -Id {pid} -Timeout 120 -ErrorAction SilentlyContinue; Start-Process -FilePath '{path}'";
+                System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = "powershell.exe",
+                    Arguments = $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command \"{cmd}\"",
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                System.Diagnostics.Process.Start(psi);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                AITOOL.Log($"Error: Couldn't start the installer {installer}: {ex.Msg()}");
+                return false;
+            }
+        }
+
         //Downloads the latest patched installer to Downloads and shows it. It isn't run from here, because AITool
         //has to be closed first (tray icon > Exit) so the installer can replace its files.
         private async void bt_InstallBeta_Click(object sender, EventArgs e)
@@ -390,9 +417,8 @@ namespace AITool
                 }
                 Log($"Downloaded {asset.Name} ({asset.Size / 1024 / 1024} MB) to {folder}");
 
-                ExploreFile(filename);
-                //The Downloads folder opens a moment later and would cover the message, so the message is
-                //owned by an invisible always-on-top window, which keeps it above every other window.
+                //The message is owned by an invisible always-on-top window, so nothing else (such as the
+                //Downloads folder) can cover it.
                 using System.Windows.Forms.Form onTop = new System.Windows.Forms.Form
                 {
                     TopMost = true,
@@ -405,16 +431,35 @@ namespace AITool
                 };
                 onTop.Show();
                 DialogResult answer = MessageBox.Show(onTop, $"Downloaded {asset.Name} to your Downloads folder.\r\n\r\n" +
-                    "Click OK to close AITool now, then run the installer.\r\n\r\n" +
-                    "Click Cancel to keep AITool running.\r\nTo install later, close AITool first (tray icon > Exit), then run the installer.\r\n\r\n" +
+                    "Click OK to close AITool and run the installer now.\r\n\r\n" +
+                    "Click Cancel to keep AITool running.\r\n\r\n" +
+                    $"To install later, close AITool first (tray icon > Exit), then run {asset.Name} from your Downloads folder.\r\n\r\n" +
                     "Your settings, cameras and history are kept.", "Download", MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
 
-                //OK closes this window with OK, and Shell then closes AITool (saving its settings first)
                 if (answer == DialogResult.OK)
                 {
-                    Log("Closing AITool so the downloaded installer can be run.");
-                    this.DialogResult = DialogResult.OK;
-                    this.Close();
+                    if (StartInstallerAfterExit(filename))
+                    {
+                        //Remember it, so the next start can tell whether the update was installed
+                        System.Version newver = ReleaseVersion(this.LatestPatched);
+                        AppSettings.Settings.UpdatePendingInstaller = filename;
+                        AppSettings.Settings.UpdatePendingVersion = newver != null ? newver.ToString() : "";
+                        Log($"Closing AITool to run the installer {asset.Name}.");
+                        //OK closes this window with OK, and Shell then closes AITool (saving its settings first)
+                        this.DialogResult = DialogResult.OK;
+                        this.Close();
+                    }
+                    else
+                    {
+                        ExploreFile(filename);
+                        MessageBox.Show(onTop, $"The installer couldn't be started. Your Downloads folder is open with {asset.Name} selected.\r\n\r\n" +
+                            "Close AITool (tray icon > Exit), then run the installer.", "Download", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    }
+                }
+                else
+                {
+                    //Installing later: show where the installer is
+                    ExploreFile(filename);
                 }
             }
             catch (Exception ex)

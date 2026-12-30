@@ -4,8 +4,7 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 
 ## Latest changes
 
-- **History toolbar is back (patch 42):** in v3.8 the History toolbar (camera list, History Filters and the rest) was hidden. It now sits along the top of the History tab again, with the list and picture filling the rest of the window.
-- **Download message (patch 36):** "To install later..." now starts on its own line.
+- **Download runs the installer (patches 36 and 41):** after Check for updates > Download, clicking OK closes AITool and starts the installer for you. Cancel keeps AITool running and shows the installer in your Downloads folder. If the update doesn't get installed (for example the installer was cancelled), the next start of AITool says so and opens the Downloads folder with the installer selected.
 
 ## All changes
 

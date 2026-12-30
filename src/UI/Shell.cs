@@ -358,11 +358,72 @@ namespace AITool
                 await this.AutoCheckForUpdatesAsync();
             };
             this.UpdateCheckTimer.Start();
+
+            //5 seconds after start, see whether an update started from Download was installed
+            System.Windows.Forms.Timer pending = new System.Windows.Forms.Timer { Interval = 5000 };
+            pending.Tick += (o, a) =>
+            {
+                pending.Stop();
+                pending.Dispose();
+                this.CheckPendingUpdate();
+            };
+            pending.Start();
+
             this.notifyIcon.BalloonTipClicked += (o, a) =>
             {
                 if (this.UpdateAvailableText.IsNotEmpty())
                     this.bt_CheckUpdates_Click(this, EventArgs.Empty);
             };
+        }
+
+        //After Check for updates > Download > OK, AITool closes and the installer runs. If this start is still
+        //the older version, the update didn't install (for example the installer was cancelled), so the
+        //Downloads folder is opened with the installer selected. Otherwise nothing is shown.
+        private void CheckPendingUpdate()
+        {
+            try
+            {
+                string installer = AppSettings.Settings.UpdatePendingInstaller;
+                string want = AppSettings.Settings.UpdatePendingVersion;
+                if (installer.IsEmpty() || IsClosing || Global.IsService)
+                    return;
+
+                AppSettings.Settings.UpdatePendingInstaller = "";
+                AppSettings.Settings.UpdatePendingVersion = "";
+                AppSettings.SaveAsync(true);
+
+                System.Version an = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+                System.Version cur = new System.Version(an.Major, an.Minor, Math.Max(0, an.Build));
+                System.Version.TryParse(want, out System.Version wanted);
+                if (wanted != null && cur >= wanted)
+                {
+                    Log($"Update check: the update to {wanted} was installed.");
+                    return;
+                }
+
+                Log($"Update check: the update to {want} wasn't installed (this is {cur}).");
+                if (!System.IO.File.Exists(installer))
+                    return;
+
+                System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{installer}\"");
+                using System.Windows.Forms.Form onTop = new System.Windows.Forms.Form
+                {
+                    TopMost = true,
+                    ShowInTaskbar = false,
+                    FormBorderStyle = System.Windows.Forms.FormBorderStyle.None,
+                    StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen,
+                    Size = new System.Drawing.Size(1, 1),
+                    Opacity = 0
+                };
+                onTop.Show();
+                MessageBox.Show(onTop, $"The update to AITool {want} wasn't installed. This is still {cur}.\r\n\r\n" +
+                    $"Your Downloads folder is open with {System.IO.Path.GetFileName(installer)} selected.\r\n\r\n" +
+                    "To install it, close AITool first (tray icon > Exit), then run the installer.", "Update not installed", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                Log($"Debug: Checking the pending update: {ex.Msg()}");
+            }
         }
 
         private async Task AutoCheckForUpdatesAsync()

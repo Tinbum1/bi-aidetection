@@ -160,6 +160,8 @@ namespace AITool
             public int UpdateAutoCheckDays = 1;                      //check for a newer release every this many days (0 = off)
             public DateTime UpdateLastAutoCheck = DateTime.MinValue;
             public string UpdateSkipVersion = "";                    //"skip this version" in the update message   //Help > Check for updates: where the patched releases are (owner/repo)
+            public string UpdatePendingInstaller = "";              //installer that Download started; the next start checks it was installed
+            public string UpdatePendingVersion = "";                //the version that installer should have installed
             public bool HistoryStoreUnknownObjects = true;   //false: don't store pictures where every object found isn't in the camera's object list (e.g. only a 'Tv')
             public bool HistoryRestrictMinThresholdAtSource = true;
             public bool HistoryFilterRelevant = false;
