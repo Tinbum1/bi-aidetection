@@ -263,7 +263,7 @@ namespace AITool
         {
             if (this.cbAutoCheck != null)
                 return;
-            Label lbl = new Label { Text = "Check automatically:", AutoSize = true, Location = new System.Drawing.Point(this.bt_check.Left, this.bt_check.Bottom + 14) };
+            System.Windows.Forms.Label lbl = new System.Windows.Forms.Label { Text = "Check automatically:", AutoSize = true, Location = new System.Drawing.Point(this.bt_check.Left, this.bt_check.Bottom + 14) };
             this.cbAutoCheck = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 90, Location = new System.Drawing.Point(this.bt_check.Left, lbl.Bottom + 4) };
             this.cbAutoCheck.Items.AddRange(new object[] { "Off", "Daily", "Weekly", "Monthly" });
             int d = AppSettings.Settings.UpdateAutoCheckDays;
