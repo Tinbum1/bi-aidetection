@@ -110,7 +110,7 @@ namespace AITool
             this.toolStripDropDownButtonFilters.DropDownItems.Add(this.cb_filter_onlymarked);
 
             //"Day and Time" button on the History toolbar, between History Filters and History Settings
-            this.menuFilterDayTime = new ToolStripButton("Day and Time") { DisplayStyle = ToolStripItemDisplayStyle.Text };
+            this.menuFilterDayTime = new ToolStripButton("Day and Time") { DisplayStyle = ToolStripItemDisplayStyle.ImageAndText, TextImageRelation = TextImageRelation.ImageBeforeText, Image = CalendarIcon(this.toolStrip1.ImageScalingSize), ImageScaling = ToolStripItemImageScaling.None };
             this.menuFilterDayTime.Click += (o, a) => this.ShowDayTimeFilter();
             int dtAt = this.toolStrip1.Items.IndexOf(this.toolStripDropDownButtonOptions);
             this.toolStrip1.Items.Insert(dtAt >= 0 ? dtAt : this.toolStrip1.Items.Count, this.menuFilterDayTime);
@@ -177,6 +177,7 @@ namespace AITool
         //button next to "Updates": each script opens in its own PowerShell window.
         private void AddScriptMenus()
         {
+            this.StartSettingsBackupTimer();
             try
             {
                 foreach (ContextMenuStrip cms in new[] { this.TraycontextMenuStrip, this.contextMenuStripHistory })
@@ -326,6 +327,22 @@ namespace AITool
                 t.Controls.Add(L("Tick sound:", true), 0, 4);
                 t.Controls.Add(cbTick, 1, 4);
 
+                //Export / Import the settings file
+                System.Windows.Forms.Button btExport = new System.Windows.Forms.Button { Text = "Export...", Width = 90, Height = 26 };
+                System.Windows.Forms.Button btImport = new System.Windows.Forms.Button { Text = "Import...", Width = 90, Height = 26 };
+                t.Controls.Add(L("Settings file:", true), 0, 9);
+                t.Controls.Add(Row(btExport, btImport), 1, 9);
+                System.Windows.Forms.Button btBackups = new System.Windows.Forms.Button { Text = "Weekly backups...", AutoSize = true, Height = 26 };
+                ((FlowLayoutPanel)t.GetControlFromPosition(1, 9)).Controls.Add(btBackups);
+                btBackups.Click += (o, a) => { System.IO.Directory.CreateDirectory(SettingsBackupFolder); Global.OpenWithWindows(SettingsBackupFolder); };
+                t.Controls.Add(Note("Export saves a copy of all AITool's settings (cameras, AI servers, masks...) to a file you choose. Import replaces all settings with such a file and restarts AITool; your current settings are kept as a backup first. AITool also keeps a copy of its settings each week (the last 8) in _Settings\\Backups (Weekly backups... opens it). These files hold your passwords and keys, so keep them somewhere safe.", System.Drawing.Color.DimGray), 1, 10);
+                btExport.Click += async (o, a) => await this.ExportSettingsAsync(f);
+                btImport.Click += (o, a) =>
+                {
+                    if (this.ImportSettings(f))
+                        f.Close();
+                };
+
                 //Log
                 CheckBox cbLogPic = new CheckBox { Text = "Log one line per picture with its result (even at the Info logging level)", AutoSize = true, Checked = AppSettings.Settings.LogEachPicture, Margin = new System.Windows.Forms.Padding(3, 8, 3, 3) };
                 t.Controls.Add(L("Log:", true), 0, 7);
@@ -352,7 +369,7 @@ namespace AITool
                 FlowLayoutPanel btns = Row(ok, cancel);
                 btns.Anchor = AnchorStyles.Right;
                 btns.Margin = new System.Windows.Forms.Padding(0, 12, 0, 0);
-                t.Controls.Add(btns, 1, 8);
+                t.Controls.Add(btns, 1, 11);
                 f.AcceptButton = ok;
                 f.CancelButton = cancel;
                 f.Controls.Add(t);
@@ -400,6 +417,126 @@ namespace AITool
             catch (Exception ex)
             {
                 Log($"Error: Other settings: {ex.Msg()}");
+            }
+        }
+        //Other settings > Export...: saves the settings now, then copies the settings file to where you choose
+        private async Task ExportSettingsAsync(System.Windows.Forms.IWin32Window owner)
+        {
+            try
+            {
+                using SaveFileDialog sfd = new SaveFileDialog
+                {
+                    Title = "Export AITool settings",
+                    Filter = "AITool settings (*.json)|*.json|All files (*.*)|*.*",
+                    FileName = $"AITool settings {DateTime.Now:yyyy-MM-dd HHmm}.json",
+                    InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+                };
+                if (sfd.ShowDialog(owner) != DialogResult.OK)
+                    return;
+                await AppSettings.SaveAsync(true);
+                System.IO.File.Copy(AppSettings.Settings.SettingsFileName, sfd.FileName, true);
+                Log($"Settings exported to {sfd.FileName}");
+                MessageBox.Show(owner, $"AITool's settings were exported to:\r\n{sfd.FileName}\r\n\r\nThe file holds your passwords and keys, so keep it somewhere safe.", "Export settings", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(owner, "The settings couldn't be exported: " + ex.Message, "Export settings", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        //Other settings > Import
+        //Other settings > Import...: checks the file is AITool settings, then AITool restarts and, while closing,
+        //backs up the current settings file and puts the imported one in its place (see ImportSettingsFile)
+        private string ImportSettingsFile = null;
+
+        private bool ImportSettings(System.Windows.Forms.IWin32Window owner)
+        {
+            try
+            {
+                using OpenFileDialog ofd = new OpenFileDialog
+                {
+                    Title = "Import AITool settings",
+                    Filter = "AITool settings (*.json)|*.json|All files (*.*)|*.*",
+                    InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+                };
+                if (ofd.ShowDialog(owner) != DialogResult.OK)
+                    return false;
+                if (string.Equals(System.IO.Path.GetFullPath(ofd.FileName), System.IO.Path.GetFullPath(AppSettings.Settings.SettingsFileName), StringComparison.OrdinalIgnoreCase))
+                {
+                    MessageBox.Show(owner, "That's the settings file AITool is using now. Pick an exported copy instead.", "Import settings", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return false;
+                }
+
+                AppSettings.ClsSettings test = null;
+                try { test = Global.ReadFromJsonFile<AppSettings.ClsSettings>(ofd.FileName); } catch { }
+                if (test == null || test.CameraList == null)
+                {
+                    MessageBox.Show(owner, "That file isn't an AITool settings file (or it's damaged), so nothing was changed.", "Import settings", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return false;
+                }
+
+                if (MessageBox.Show(owner, $"Replace ALL of AITool's settings with this file?\r\n\r\n{ofd.FileName}\r\n({test.CameraList.Count} cameras)\r\n\r\n" +
+                    "AITool will close and start again with the imported settings. Your current settings are kept as a backup (AITool.Settings.JSON.before-import-...) in the _Settings folder.\r\n\r\n" +
+                    "If the file came from another PC, check its folders (e.g. the input folder) afterwards.", "Import settings", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                    return false;
+
+                this.ImportSettingsFile = ofd.FileName;
+                Log($"Importing settings from {ofd.FileName}: restarting AITool.");
+                Restart = true;
+                this.BeginInvoke(new System.Windows.Forms.MethodInvoker(() => this.Close()));
+                return true;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(owner, "The settings couldn't be imported: " + ex.Message, "Import settings", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+        }
+
+        //Weekly backup of the settings: once a week (checked at start and every 6 hours) the settings file is copied
+        //to _Settings\Backups as "AITool.Settings yyyy-MM-dd.json", and only the newest 8 are kept.
+        private static string SettingsBackupFolder => Path.Combine(Path.GetDirectoryName(AppSettings.Settings.SettingsFileName), "Backups");
+        private System.Windows.Forms.Timer SettingsBackupTimer = null;
+
+        private void StartSettingsBackupTimer()
+        {
+            if (this.SettingsBackupTimer != null)
+                return;
+            this.SettingsBackupTimer = new System.Windows.Forms.Timer { Interval = 60 * 1000 };   //first check a minute after start
+            this.SettingsBackupTimer.Tick += async (o, a) =>
+            {
+                this.SettingsBackupTimer.Interval = 6 * 60 * 60 * 1000;
+                await this.WeeklySettingsBackupAsync();
+            };
+            this.SettingsBackupTimer.Start();
+        }
+
+        private async Task WeeklySettingsBackupAsync()
+        {
+            try
+            {
+                if (IsClosing || AppSettings.Settings.SettingsFileName.IsEmpty() || !System.IO.File.Exists(AppSettings.Settings.SettingsFileName))
+                    return;
+                string folder = SettingsBackupFolder;
+                System.IO.Directory.CreateDirectory(folder);
+                List<FileInfo> backups = new DirectoryInfo(folder).GetFiles("AITool.Settings *.json").OrderByDescending(fi => fi.LastWriteTime).ToList();
+                if (backups.Count > 0 && (DateTime.Now - backups[0].LastWriteTime).TotalDays < 7)
+                    return;
+
+                await AppSettings.SaveAsync(true);
+                string dest = Path.Combine(folder, $"AITool.Settings {DateTime.Now:yyyy-MM-dd}.json");
+                System.IO.File.Copy(AppSettings.Settings.SettingsFileName, dest, true);
+                Log($"Weekly settings backup saved to {dest}");
+
+                backups = new DirectoryInfo(folder).GetFiles("AITool.Settings *.json").OrderByDescending(fi => fi.LastWriteTime).ToList();
+                foreach (FileInfo old in backups.Skip(8))
+                {
+                    try { old.Delete(); } catch { }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log($"Error: Weekly settings backup: {ex.Msg()}");
             }
         }
 
@@ -3154,6 +3291,41 @@ namespace AITool
         //a time of day (e.g. 22:00 to 06:00, which crosses midnight). Kept in HistoryFilterDay / HistoryFilterTimeFrom / To.
         private ToolStripButton menuFilterDayTime = null;
 
+        //A small calendar picture for the Day and Time button, drawn here (AITool has no calendar image of its own)
+        private static System.Drawing.Bitmap CalendarIcon(System.Drawing.Size size)
+        {
+            int w = Math.Max(16, size.Width), h = Math.Max(16, size.Height);
+            System.Drawing.Bitmap bmp = new System.Drawing.Bitmap(w, h);
+            using (System.Drawing.Graphics g = System.Drawing.Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.Clear(System.Drawing.Color.Transparent);
+                float m = w / 10f;
+                System.Drawing.RectangleF page = new System.Drawing.RectangleF(m, m * 1.8f, w - 2 * m - 1, h - m * 2.6f);
+                using (System.Drawing.SolidBrush white = new System.Drawing.SolidBrush(System.Drawing.Color.White))
+                    g.FillRectangle(white, page);
+                using (System.Drawing.SolidBrush red = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(220, 60, 50)))
+                    g.FillRectangle(red, page.X, page.Y, page.Width, page.Height * 0.28f);
+                using (System.Drawing.Pen edge = new System.Drawing.Pen(System.Drawing.Color.FromArgb(90, 90, 90), Math.Max(1f, w / 20f)))
+                    g.DrawRectangle(edge, page.X, page.Y, page.Width, page.Height);
+                //the two rings at the top
+                using (System.Drawing.Pen ring = new System.Drawing.Pen(System.Drawing.Color.FromArgb(70, 70, 70), Math.Max(1.5f, w / 12f)))
+                {
+                    g.DrawLine(ring, page.X + page.Width * 0.28f, m * 0.6f, page.X + page.Width * 0.28f, page.Y + m);
+                    g.DrawLine(ring, page.X + page.Width * 0.72f, m * 0.6f, page.X + page.Width * 0.72f, page.Y + m);
+                }
+                //the days: a 3 x 3 grid of small squares
+                using (System.Drawing.SolidBrush day = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(120, 120, 120)))
+                {
+                    float top = page.Y + page.Height * 0.40f, cellW = page.Width / 4f, cellH = page.Height * 0.55f / 3f, d = Math.Max(1.5f, Math.Min(cellW, cellH) * 0.55f);
+                    for (int r = 0; r < 3; r++)
+                        for (int c = 0; c < 3; c++)
+                            g.FillRectangle(day, page.X + cellW * (c + 0.75f) - d / 2, top + cellH * (r + 0.5f) - d / 2, d, d);
+                }
+            }
+            return bmp;
+        }
+
         private bool DayTimeFilterOn()
         {
             return AppSettings.Settings.HistoryFilterDay.IsNotEmpty() || this.TimeFilterOn();
@@ -4428,6 +4600,25 @@ namespace AITool
 
                     //wait a bit for the loops to cancel to avoid other threading errors on shutdown and to allow the logs to finish updating if we need to reset settings
                     Global.ResponsiveSleep(1000);
+
+                    //Other settings > Import: the current settings were just saved; keep them as a backup and put
+                    //the imported file in their place, so AITool starts again with it
+                    if (!string.IsNullOrEmpty(this.ImportSettingsFile))
+                    {
+                        try
+                        {
+                            string cur = AppSettings.Settings.SettingsFileName;
+                            string bak = cur + ".before-import-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+                            System.IO.File.Copy(cur, bak, true);
+                            System.IO.File.Copy(this.ImportSettingsFile, cur, true);
+                            if (System.IO.File.Exists(cur + ".bak"))
+                                System.IO.File.Copy(this.ImportSettingsFile, cur + ".bak", true);
+                        }
+                        catch (Exception ex)
+                        {
+                            MessageBox.Show("The imported settings couldn't be put in place, so AITool keeps its current settings: " + ex.Message, "Import settings", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        }
+                    }
 
                     if (Restart)
                         Application.Restart();

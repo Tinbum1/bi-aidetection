@@ -4,9 +4,8 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 
 ## Latest changes
 
-- **Evenly spaced tick boxes (patch 3):** on the Settings tab, the tick boxes in "Misc Settings" (Start with user login, Minimize to Tray, Ask before closing AITool) and "Send Errors" (Telegram, Pushover) are evenly spaced and line up.
-- **History: Day and Time filter (patch 33):** a "Day and Time" button on the History toolbar, between History Filters and History Settings, shows only pictures from a day (today, yesterday, the last 7 days, or from one date to another) and/or a time of day (e.g. 22:00 to 06:00, across midnight). While it's filtering, the button is pressed in and says what it shows.
-- **One log line per picture (patches 3 and 38):** even at the Info logging level, the log now says what happened to each picture, e.g. "Picture: RearWorkshop....jpg: Car (84%) - Relevant (850 ms)". It can be turned off in Other settings.
+- **Export, import and weekly backup of the settings (patch 38):** Other settings has "Export..." (saves a copy of all the settings to a file you choose), "Import..." (replaces them with such a file and restarts AITool, keeping the current settings as a backup first) and "Weekly backups..." (opens _Settings\Backups, where AITool now keeps a copy of its settings each week, the last 8).
+- **Calendar icon (patch 33):** the History toolbar's "Day and Time" button has a calendar icon, like the other buttons.
 
 ## All changes
 
@@ -360,7 +359,7 @@ choice (e.g. "Vehicles: Car") and is ticked when it's on.
 Also fixes "Only Masked", "Hide Marked Wrongly Relevant" and "Only
 Marked Wrongly Relevant", which did nothing if they were the only
 filter ticked.
-Also: a "Day and Time" button on the History toolbar (between
+Also: a "Day and Time" button, with a calendar icon, on the History toolbar (between
 History Filters and History Settings) shows only pictures from a
 day (today, yesterday, the last 7 days, or from one date to another)
 and/or a time of day (e.g. 22:00 to 06:00, across midnight). While
@@ -466,8 +465,12 @@ Also: an "Other settings" button there, for settings that were only
 in the settings file: how many days History is kept, your location
 for dusk and dawn (with a warning if it's still the default, the
 middle of the USA), a tick sound when a picture arrives, the text
-size (after restarting AITool), and whether the log has a line for
-each picture. The buttons along the bottom of
+size (after restarting AITool), whether the log has a line for
+each picture, and the settings file: "Export..." saves a copy of all
+the settings to a file you choose, "Import..." replaces them with
+such a file and restarts AITool (keeping the current settings as a
+backup first), and "Weekly backups..." opens _Settings\Backups, where
+AITool now keeps a copy of its settings each week (the last 8). The buttons along the bottom of
 the Settings tab (Reset, Updates, Scripts, Other settings, Save) are
 evenly spaced.
 
