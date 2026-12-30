@@ -4,10 +4,7 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 
 ## Latest changes
 
-- **Start-up fix (patch 39):** the window thread's synchronization context is put back after the splash screen, which stops the History list crashes, History pictures that stopped changing, and the crash after Settings > Save.
-- **Check for updates (patch 36):** says whether you're running the latest version ("You're running the latest version" in green, or "A newer version is available (x.y.z). Click Download." in orange); builds made on a PC say "This is your own build". The labels are lined up on the left, "Original (VorlonCD)" isn't cut off any more, and "(couldn't check)" is now "Link".
-- **Wording:** the release page and the installer say "with fixes and updates".
-- **This file:** CHANGES.md lists every change, and each release page shows its latest changes.
+- **Size learning (patch 40):** a camera can learn its objects' Min % / Max % by itself. Open Scripts > Size Learning, pick a camera (or all cameras) and tick "Learn size limits". While it learns, the limits don't block detections; every 10 minutes they're worked out from History (leaving out the odd extreme sizes), and the window shows each object's 5 largest and 5 smallest pictures, which can be opened with their box drawn and marked as wrong. When the days are up, the limits are set and learning switches itself off.
 
 ## All changes
 
@@ -469,6 +466,34 @@ list and Save make their changes on the window's own thread.
 Also: AITool warned about a second copy only if it was started from
 the same folder. Now it warns about any other AITool that's running,
 wherever it was started from (e.g. an old copy elsewhere).
+
+
+### Patch 40: Size learning
+
+A camera can learn its objects' Min % / Max % sizes by itself.
+Open Scripts > Size Learning (the Scripts button next to Updates, or
+History's right-click menu), pick a camera and tick "Learn size
+limits for 7 days" (or "Start all cameras").
+- While learning, that camera's Min % / Max % don't block its main
+  relevant objects, so it sees the real range of sizes.
+- Every 10 minutes it works out each object's limits from the sizes
+  in History since it started: Max = largest + 10% of it, Min =
+  smallest - 10% of it, leaving out the top and bottom 2% of sizes
+  so one odd detection doesn't set a limit, once an object has 20
+  detections (all four can be changed in the window). Each change is
+  logged ("Size learning: Gate / Car: Max 67% -> 61% ...").
+- The window shows, at any time, each object's detections, smallest
+  and largest sizes, its Min % / Max % now and as learned, and its 5
+  largest and 5 smallest pictures. Double-click one to see it with
+  its box drawn; "Mark as wrong" leaves it out (as History's "Mark
+  as Wrongly Relevant" does), and the limits are worked out again.
+- "Sort" lists the objects alphabetically, or active first:
+  switched-on objects with detections (most first), then switched-on
+  objects with none yet, then switched-off objects (greyed out).
+- When the days are up the limits are set one last time, learning
+  switches itself off, and the window opens for that camera.
+"Set these limits now" sets the learned limits on a camera that isn't
+learning, from its last days of History.
 
 ### Optional extras (not in the releases)
 

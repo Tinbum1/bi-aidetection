@@ -148,6 +148,14 @@ namespace AITool
             public bool HistoryAutoRefresh = true;
             public bool HistoryStoreFalseAlerts = true;
             public bool HistoryStoreMaskedAlerts = true;
+            //Learning size limits (Size Learning window): Max % = largest size seen + LearnSizesMaxMargin % of it,
+            //Min % = smallest size seen - LearnSizesMinMarginPercent % of it; the top and bottom LearnSizesTrimPercent % of sizes are
+            //left out so one odd detection doesn't set a limit; an object needs LearnSizesMinDetections first.
+            public double LearnSizesMaxMargin = 10;
+            public double LearnSizesMinMarginPercent = 10;
+            public double LearnSizesTrimPercent = 2;
+            public int LearnSizesMinDetections = 20;
+            public bool LearnSizesActiveFirst = false;   //Size Learning's object list: active objects first, or alphabetical
             public string UpdateCheckGitHubRepo = "Tinbum1/bi-aidetection";   //Help > Check for updates: where the patched releases are (owner/repo)
             public bool HistoryStoreUnknownObjects = true;   //false: don't store pictures where every object found isn't in the camera's object list (e.g. only a 'Tv')
             public bool HistoryRestrictMinThresholdAtSource = true;

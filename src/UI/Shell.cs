@@ -221,6 +221,8 @@ namespace AITool
         {
             return new ToolStripItem[]
             {
+                new ToolStripMenuItem("Size Learning (learn Min / Max % per camera)...", null, (o, a) => this.ShowSizeLearning(null)),
+                new ToolStripSeparator(),
                 new ToolStripMenuItem("Size Report (object sizes and Min / Max %)...", null, (o, a) => this.RunScript("AITool-size-limits.ps1")),
                 new ToolStripMenuItem("Alert Confidence (Telegram, MQTT, Pushover minimums)...", null, (o, a) => this.RunScript("AITool-set-alert-confidence.ps1")),
                 new ToolStripMenuItem("Alert Report (which alert settings restrict alerts)...", null, (o, a) => this.RunScript("AITool-alert-restrictions.ps1")),
@@ -256,9 +258,94 @@ namespace AITool
             }
         }
 
+        //---------------- Size Learning (patch 40) ----------------
+        private Frm_SizeLearning SizeLearningForm = null;
+        private System.Windows.Forms.Timer SizeLearningTimer = null;
+        private bool SizeLearningBusy = false;
+
+        public void ShowSizeLearning(string cameraName)
+        {
+            try
+            {
+                if (this.SizeLearningForm == null || this.SizeLearningForm.IsDisposed)
+                {
+                    this.SizeLearningForm = new Frm_SizeLearning(this, cameraName);
+                    this.SizeLearningForm.Show(this);
+                }
+                else
+                {
+                    if (cameraName.IsNotEmpty())
+                        this.SizeLearningForm.SelectCamera(cameraName);
+                    if (this.SizeLearningForm.WindowState == FormWindowState.Minimized)
+                        this.SizeLearningForm.WindowState = FormWindowState.Normal;
+                    this.SizeLearningForm.Activate();
+                }
+            }
+            catch (Exception ex)
+            {
+                Log($"Error: Opening Size Learning: {ex.Msg()}");
+            }
+        }
+
+        //from the Size Learning window: mark one object in a History picture as wrongly relevant (as History's menu does)
+        public void MarkObjectAsWrong(History hist, int index)
+        {
+            if (hist != null && !hist.IsObjectMarkedFalse(index))
+                this.ToggleObjectMark(hist, index);
+        }
+
+        //Every minute: cameras that are learning get their limits worked out again every 10 minutes, and when their
+        //days are up the limits are set one last time, learning stops, and the Size Learning window opens.
+        private void StartSizeLearningTimer()
+        {
+            this.SizeLearningTimer = new System.Windows.Forms.Timer { Interval = 60000 };
+            this.SizeLearningTimer.Tick += async (o, a) => await this.SizeLearningTickAsync();
+            this.SizeLearningTimer.Start();
+        }
+
+        private async Task SizeLearningTickAsync()
+        {
+            if (this.SizeLearningBusy || IsClosing || HistoryDB.IsNull())
+                return;
+            this.SizeLearningBusy = true;
+            try
+            {
+                bool save = false;
+                foreach (Camera cam in AppSettings.Settings.CameraList.Where(c => c.LearnSizes).ToList())
+                {
+                    bool finished = DateTime.Now >= SizeLearner.EndTime(cam);
+                    if (!finished && (DateTime.Now - cam.LearnSizesLastRun).TotalMinutes < 10)
+                        continue;
+                    cam.LearnSizesLastRun = DateTime.Now;
+                    List<LearnedObject> learned = await Task.Run(() => SizeLearner.Analyse(cam));
+                    if (SizeLearner.Apply(learned).Count > 0)
+                        save = true;
+                    if (finished)
+                    {
+                        SizeLearner.Stop(cam, $"finished after {cam.LearnSizesDays} day(s)");
+                        save = true;
+                        this.ShowSizeLearning(cam.Name);
+                    }
+                }
+                if (save)
+                    await AppSettings.SaveAsync(true);
+                if (this.SizeLearningForm != null && !this.SizeLearningForm.IsDisposed && this.SizeLearningForm.Visible)
+                    await this.SizeLearningForm.RefreshAsync();
+            }
+            catch (Exception ex)
+            {
+                Log($"Error: Size learning: {ex.Msg()}");
+            }
+            finally
+            {
+                this.SizeLearningBusy = false;
+            }
+        }
+
         private async void Shell_Load(object sender, EventArgs e)
         {
             this.StartUIContextGuard();
+            this.StartSizeLearningTimer();
             this.AddScriptMenus();
             //PlayOOG("D:\\TEMP\\AwACAgEAAxkBAAI7OGGhP0AhP-aBlubv3Vbq4OahTbkAAy4CAAJ59AlFMssC4x5Yy3wiBA.ogg");
 

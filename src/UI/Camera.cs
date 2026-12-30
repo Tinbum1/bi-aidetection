@@ -214,6 +214,14 @@ namespace AITool
         public double PredSizeMaxHeight { get; set; } = 0;
         public double PredSizeMaxWidth { get; set; } = 0;
 
+        //Learning size limits (Size Learning window): while on, the main relevant objects' Min % / Max % don't
+        //block detections, and are set from the sizes seen since LearnSizesStart (see SizeLearner). It switches
+        //itself off after LearnSizesDays.
+        public bool LearnSizes { get; set; } = false;
+        public DateTime LearnSizesStart { get; set; } = DateTime.MinValue;
+        public int LearnSizesDays { get; set; } = 7;
+        public DateTime LearnSizesLastRun { get; set; } = DateTime.MinValue;
+
         public double MergePredictionsMinMatchPercent { get; set; } = 85;   //when combining predictions from multiple sources (deepstack/aws for example) the two objects have to match at least this much to be considered the same
 
         public int LastJPGCleanDay { get; set; } = 0;

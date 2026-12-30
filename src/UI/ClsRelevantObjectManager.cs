@@ -913,7 +913,9 @@ namespace AITool
                                     //assume if confidence is 0 it has not been set yet (dynamic masking routine, etc)
                                     if (pred.Confidence == 0 || pred.Confidence.Round() >= ro.Threshold_lower && pred.Confidence.Round() <= ro.Threshold_upper)
                                     {
-                                        if (pred.PercentOfImage.Round() >= ro.PredSizeMinPercentOfImage && pred.PercentOfImage.Round() <= ro.PredSizeMaxPercentOfImage)
+                                        //a camera that's learning its size limits doesn't let them block its main objects
+                                        bool learningSizes = this.TypeName == "Default" && !this.cam.IsNull() && this.cam.LearnSizes;
+                                        if (learningSizes || (pred.PercentOfImage.Round() >= ro.PredSizeMinPercentOfImage && pred.PercentOfImage.Round() <= ro.PredSizeMaxPercentOfImage))
                                         {
                                             ro.LastHitTime = DateTime.Now;
                                             ro.Hits++;
