@@ -109,6 +109,14 @@ namespace AITool
             this.toolStripDropDownButtonFilters.DropDownItems.Add(this.cb_filter_hidemarked);
             this.toolStripDropDownButtonFilters.DropDownItems.Add(this.cb_filter_onlymarked);
 
+            //"Day and Time" button on the History toolbar, between History Filters and History Settings
+            this.menuFilterDayTime = new ToolStripButton("Day and Time") { DisplayStyle = ToolStripItemDisplayStyle.Text };
+            this.menuFilterDayTime.Click += (o, a) => this.ShowDayTimeFilter();
+            int dtAt = this.toolStrip1.Items.IndexOf(this.toolStripDropDownButtonOptions);
+            this.toolStrip1.Items.Insert(dtAt >= 0 ? dtAt : this.toolStrip1.Items.Count, this.menuFilterDayTime);
+            this.toolStrip1.VisibleChanged += (o, a) => this.UpdateDayTimeFilterMenu();
+            this.UpdateDayTimeFilterMenu();
+
             //People / Animals / Vehicles > Off / Any / one type, in place of the Only People / Only Animals / Only Vehicles ticks
             //(those stay, hidden, holding whether the filter is on)
             this.TypeFilters = new List<TypeFilter>
@@ -318,6 +326,11 @@ namespace AITool
                 t.Controls.Add(L("Tick sound:", true), 0, 4);
                 t.Controls.Add(cbTick, 1, 4);
 
+                //Log
+                CheckBox cbLogPic = new CheckBox { Text = "Log one line per picture with its result (even at the Info logging level)", AutoSize = true, Checked = AppSettings.Settings.LogEachPicture, Margin = new System.Windows.Forms.Padding(3, 8, 3, 3) };
+                t.Controls.Add(L("Log:", true), 0, 7);
+                t.Controls.Add(cbLogPic, 1, 7);
+
                 //Text size
                 string fnt = AppSettings.Settings.DefaultFont.IsNotEmpty() ? AppSettings.Settings.DefaultFont.Trim() : "Segoe UI, 8.25pt";
                 string family = fnt.Split(',')[0].Trim();
@@ -339,7 +352,7 @@ namespace AITool
                 FlowLayoutPanel btns = Row(ok, cancel);
                 btns.Anchor = AnchorStyles.Right;
                 btns.Margin = new System.Windows.Forms.Padding(0, 12, 0, 0);
-                t.Controls.Add(btns, 1, 6);
+                t.Controls.Add(btns, 1, 8);
                 f.AcceptButton = ok;
                 f.CancelButton = cancel;
                 f.Controls.Add(t);
@@ -359,6 +372,7 @@ namespace AITool
                     AppSettings.Settings.LocalLatitude = lat;
                     AppSettings.Settings.LocalLongitude = lng;
 
+                    AppSettings.Settings.LogEachPicture = cbLogPic.Checked;
                     AppSettings.Settings.Tick = cbTick.Checked;
                     if (cbTick.Checked && AITOOL.TickImageAddedPlayer == null && AppSettings.Settings.TickImageAddedSoundFile.IsNotEmpty())
                     {
@@ -375,7 +389,7 @@ namespace AITool
                     string newSize = sizes.Length > cmbSize.SelectedIndex ? sizes[cmbSize.SelectedIndex] : curSize;
                     AppSettings.Settings.DefaultFont = $"{family}, {newSize}pt";
 
-                    Log($"Other settings saved: History kept {AppSettings.Settings.MaxHistoryAgeDays} days, location {lat.ToString(inv)}, {lng.ToString(inv)}, tick sound {(cbTick.Checked ? "on" : "off")}, text size {newSize}pt.");
+                    Log($"Other settings saved: History kept {AppSettings.Settings.MaxHistoryAgeDays} days, location {lat.ToString(inv)}, {lng.ToString(inv)}, tick sound {(cbTick.Checked ? "on" : "off")}, text size {newSize}pt, log each picture {(cbLogPic.Checked ? "on" : "off")}.");
                     AppSettings.SaveAsync(true);
                     f.DialogResult = DialogResult.OK;
                     f.Close();
@@ -796,6 +810,7 @@ namespace AITool
                 this.restrictThresholdAtSourceToolStripMenuItem.Checked = AppSettings.Settings.HistoryRestrictMinThresholdAtSource;
                 this.mergeDuplicatePredictionsToolStripMenuItem.Checked = AppSettings.Settings.HistoryMergeDuplicatePredictions;
                 this.cb_filter_animal.Checked = AppSettings.Settings.HistoryFilterAnimals;
+                this.UpdateDayTimeFilterMenu();
                 this.cb_filter_masked.Checked = AppSettings.Settings.HistoryFilterMasked;
                 this.cb_filter_hidemarked.Checked = AppSettings.Settings.HistoryFilterHideMarkedFalse;
                 this.cb_filter_onlymarked.Checked = AppSettings.Settings.HistoryFilterOnlyMarkedFalse;
@@ -1267,6 +1282,19 @@ namespace AITool
                 jset.ContractResolver = Global.JSONContractResolver;
 
                 History hist = JsonConvert.DeserializeObject<History>(msg.JSONPayload, jset);
+
+                //One line per picture with its result, written even at the Info logging level, so the log can say
+                //what happened to any picture (Other settings > "Log one line per picture")
+                if (hist != null && AppSettings.Settings.LogEachPicture)
+                {
+                    try
+                    {
+                        string result = hist.Success ? "Relevant" : hist.WasSkipped ? "Skipped" : hist.HasError ? "Error" : hist.WasMasked ? "Masked" : "Not relevant";
+                        string file = Path.GetFileName(hist.Filename);
+                        Log($"Picture: {file}: {hist.Detections} - {result} ({hist.analysisDurationMS} ms)", hist.AIServer, hist.Camera, file);
+                    }
+                    catch { }
+                }
 
 
                 if (!HistoryDB.ReadOnly)
@@ -3051,7 +3079,7 @@ namespace AITool
 
                                 //(Only Masked and the Marked filters were missing here, so on their own they didn't filter)
                                 if (this.comboBox_filter_camera.Text != "All Cameras" || this.cb_filter_animal.Checked || this.cb_filter_nosuccess.Checked || this.cb_filter_person.Checked || this.cb_filter_success.Checked || this.cb_filter_vehicle.Checked || this.cb_filter_skipped.Checked
-                                    || this.cb_filter_masked.Checked || (this.cb_filter_hidemarked != null && this.cb_filter_hidemarked.Checked) || (this.cb_filter_onlymarked != null && this.cb_filter_onlymarked.Checked))
+                                    || this.cb_filter_masked.Checked || (this.cb_filter_hidemarked != null && this.cb_filter_hidemarked.Checked) || (this.cb_filter_onlymarked != null && this.cb_filter_onlymarked.Checked) || this.DayTimeFilterOn())
                                 {
                                     //filter
                                     this.folv_history.ModelFilter = new BrightIdeasSoftware.ModelFilter((object x) =>
@@ -3121,6 +3149,193 @@ namespace AITool
 
         }
 
+        //---------------- History: Day and Time filter (toolbar button) ----------------
+        //Shows only History rows from a day (today, yesterday, the last 7 days, or from one date to another) and/or
+        //a time of day (e.g. 22:00 to 06:00, which crosses midnight). Kept in HistoryFilterDay / HistoryFilterTimeFrom / To.
+        private ToolStripButton menuFilterDayTime = null;
+
+        private bool DayTimeFilterOn()
+        {
+            return AppSettings.Settings.HistoryFilterDay.IsNotEmpty() || this.TimeFilterOn();
+        }
+
+        private bool TimeFilterOn()
+        {
+            return AppSettings.Settings.HistoryFilterTimeFrom.IsNotEmpty() && AppSettings.Settings.HistoryFilterTimeTo.IsNotEmpty();
+        }
+
+        private static bool TryParseDayRange(string day, out DateTime from, out DateTime to)
+        {
+            from = DateTime.MinValue; to = DateTime.MinValue;
+            string[] parts = (day ?? "").Split('|');
+            return parts.Length == 2 &&
+                DateTime.TryParseExact(parts[0], "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out from) &&
+                DateTime.TryParseExact(parts[1], "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out to);
+        }
+
+        private static int MinuteOfDay(string hhmm)
+        {
+            return TimeSpan.TryParseExact(hhmm ?? "", @"hh\:mm", System.Globalization.CultureInfo.InvariantCulture, out TimeSpan t) ? (int)t.TotalMinutes : -1;
+        }
+
+        private bool DayTimeFilterMatches(DateTime when)
+        {
+            string day = AppSettings.Settings.HistoryFilterDay;
+            if (day.IsNotEmpty())
+            {
+                DateTime today = DateTime.Today;
+                if (day == "Today" && when.Date != today)
+                    return false;
+                if (day == "Yesterday" && when.Date != today.AddDays(-1))
+                    return false;
+                if (day == "Last7" && when.Date < today.AddDays(-6))
+                    return false;
+                if (TryParseDayRange(day, out DateTime from, out DateTime to) && (when.Date < from.Date || when.Date > to.Date))
+                    return false;
+            }
+            if (this.TimeFilterOn())
+            {
+                int f = MinuteOfDay(AppSettings.Settings.HistoryFilterTimeFrom);
+                int t = MinuteOfDay(AppSettings.Settings.HistoryFilterTimeTo);
+                int m = when.Hour * 60 + when.Minute;
+                if (f >= 0 && t >= 0)
+                {
+                    bool inside = f <= t ? (m >= f && m <= t) : (m >= f || m <= t);   //f > t: overnight, e.g. 22:00 to 06:00
+                    if (!inside)
+                        return false;
+                }
+            }
+            return true;
+        }
+
+        private string DayTimeFilterText()
+        {
+            List<string> parts = new List<string>();
+            string day = AppSettings.Settings.HistoryFilterDay;
+            if (day == "Today") parts.Add("Today");
+            else if (day == "Yesterday") parts.Add("Yesterday");
+            else if (day == "Last7") parts.Add("Last 7 days");
+            else if (TryParseDayRange(day, out DateTime from, out DateTime to))
+                parts.Add(from.Date == to.Date ? from.ToShortDateString() : $"{from.ToShortDateString()} to {to.ToShortDateString()}");
+            if (this.TimeFilterOn())
+                parts.Add($"{AppSettings.Settings.HistoryFilterTimeFrom} to {AppSettings.Settings.HistoryFilterTimeTo}");
+            return string.Join(", ", parts);
+        }
+
+        private void UpdateDayTimeFilterMenu()
+        {
+            if (this.menuFilterDayTime == null)
+                return;
+            //Shown pressed in while it's filtering, with what it shows (e.g. "Day and Time: Today, 22:00 to 06:00")
+            bool on = this.DayTimeFilterOn();
+            this.menuFilterDayTime.Checked = on;
+            this.menuFilterDayTime.Text = on ? $"Day and Time: {this.DayTimeFilterText()}" : "Day and Time";
+            this.menuFilterDayTime.ToolTipText = on ? "History shows only " + this.DayTimeFilterText() + ". Click to change or clear." : "Show History from a day and/or time of day only";
+        }
+
+        private void ShowDayTimeFilter()
+        {
+            try
+            {
+                using System.Windows.Forms.Form f = new System.Windows.Forms.Form
+                {
+                    Text = "History: Day and Time",
+                    FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog,
+                    MaximizeBox = false,
+                    MinimizeBox = false,
+                    ShowInTaskbar = false,
+                    StartPosition = System.Windows.Forms.FormStartPosition.CenterParent,
+                    AutoSize = true,
+                    AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink,
+                    Font = this.Font,
+                    Padding = new System.Windows.Forms.Padding(12)
+                };
+                FlowLayoutPanel col = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Dock = DockStyle.Fill };
+                FlowLayoutPanel Row(params System.Windows.Forms.Control[] c) { FlowLayoutPanel r = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new System.Windows.Forms.Padding(0) }; r.Controls.AddRange(c); return r; }
+                System.Windows.Forms.Label L(string text, bool bold = false) => new System.Windows.Forms.Label { Text = text, AutoSize = true, Margin = new System.Windows.Forms.Padding(3, bold ? 10 : 6, 3, 3), Font = bold ? new System.Drawing.Font(f.Font, System.Drawing.FontStyle.Bold) : f.Font };
+                RadioButton R(string text) => new RadioButton { Text = text, AutoSize = true, Margin = new System.Windows.Forms.Padding(12, 3, 3, 3) };
+
+                //Day
+                RadioButton rAny = R("Any day"), rToday = R("Today"), rYesterday = R("Yesterday"), rLast7 = R("Last 7 days"), rRange = R("From");
+                DateTimePicker dFrom = new DateTimePicker { Format = DateTimePickerFormat.Short, Width = 110 };
+                DateTimePicker dTo = new DateTimePicker { Format = DateTimePickerFormat.Short, Width = 110 };
+                string day = AppSettings.Settings.HistoryFilterDay;
+                if (TryParseDayRange(day, out DateTime from, out DateTime to)) { rRange.Checked = true; dFrom.Value = from; dTo.Value = to; }
+                else if (day == "Today") rToday.Checked = true;
+                else if (day == "Yesterday") rYesterday.Checked = true;
+                else if (day == "Last7") rLast7.Checked = true;
+                else rAny.Checked = true;
+                dFrom.ValueChanged += (o, a) => rRange.Checked = true;
+                dTo.ValueChanged += (o, a) => rRange.Checked = true;
+                col.Controls.Add(L("Day:", true));
+                col.Controls.Add(rAny);
+                col.Controls.Add(rToday);
+                col.Controls.Add(rYesterday);
+                col.Controls.Add(rLast7);
+                col.Controls.Add(Row(rRange, dFrom, L("to"), dTo));
+                col.Controls.Add(new System.Windows.Forms.Label { Text = "(For one day, set both to the same date.)", AutoSize = true, ForeColor = System.Drawing.Color.DimGray, Margin = new System.Windows.Forms.Padding(30, 0, 3, 3) });
+
+                //Time of day
+                CheckBox cbTime = new CheckBox { Text = "Only between", AutoSize = true, Margin = new System.Windows.Forms.Padding(12, 6, 3, 3) };
+                DateTimePicker tFrom = new DateTimePicker { Format = DateTimePickerFormat.Custom, CustomFormat = "HH:mm", ShowUpDown = true, Width = 70 };
+                DateTimePicker tTo = new DateTimePicker { Format = DateTimePickerFormat.Custom, CustomFormat = "HH:mm", ShowUpDown = true, Width = 70 };
+                int mf = MinuteOfDay(AppSettings.Settings.HistoryFilterTimeFrom), mt = MinuteOfDay(AppSettings.Settings.HistoryFilterTimeTo);
+                tFrom.Value = DateTime.Today.AddMinutes(mf >= 0 ? mf : 22 * 60);
+                tTo.Value = DateTime.Today.AddMinutes(mt >= 0 ? mt : 6 * 60);
+                cbTime.Checked = this.TimeFilterOn();
+                tFrom.ValueChanged += (o, a) => cbTime.Checked = true;
+                tTo.ValueChanged += (o, a) => cbTime.Checked = true;
+                col.Controls.Add(L("Time of day:", true));
+                col.Controls.Add(Row(cbTime, tFrom, L("and"), tTo));
+                col.Controls.Add(new System.Windows.Forms.Label { Text = "(It can cross midnight, e.g. 22:00 and 06:00 for overnight.)", AutoSize = true, ForeColor = System.Drawing.Color.DimGray, Margin = new System.Windows.Forms.Padding(30, 0, 3, 3) });
+
+                //Buttons
+                System.Windows.Forms.Button ok = new System.Windows.Forms.Button { Text = "OK", Width = 80, Height = 28 };
+                System.Windows.Forms.Button clear = new System.Windows.Forms.Button { Text = "Clear", Width = 80, Height = 28 };
+                System.Windows.Forms.Button cancel = new System.Windows.Forms.Button { Text = "Cancel", Width = 80, Height = 28, DialogResult = DialogResult.Cancel };
+                FlowLayoutPanel btns = Row(ok, clear, cancel);
+                btns.Margin = new System.Windows.Forms.Padding(0, 14, 0, 0);
+                col.Controls.Add(btns);
+                f.AcceptButton = ok;
+                f.CancelButton = cancel;
+                f.Controls.Add(col);
+
+                bool changed = false;
+                ok.Click += (o, a) =>
+                {
+                    DateTime d1 = dFrom.Value.Date, d2 = dTo.Value.Date;
+                    if (d2 < d1) { DateTime x = d1; d1 = d2; d2 = x; }
+                    AppSettings.Settings.HistoryFilterDay = rToday.Checked ? "Today" : rYesterday.Checked ? "Yesterday" : rLast7.Checked ? "Last7"
+                        : rRange.Checked ? $"{d1:yyyy-MM-dd}|{d2:yyyy-MM-dd}" : "";
+                    AppSettings.Settings.HistoryFilterTimeFrom = cbTime.Checked ? tFrom.Value.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) : "";
+                    AppSettings.Settings.HistoryFilterTimeTo = cbTime.Checked ? tTo.Value.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) : "";
+                    changed = true;
+                    f.Close();
+                };
+                clear.Click += (o, a) =>
+                {
+                    AppSettings.Settings.HistoryFilterDay = "";
+                    AppSettings.Settings.HistoryFilterTimeFrom = "";
+                    AppSettings.Settings.HistoryFilterTimeTo = "";
+                    changed = true;
+                    f.Close();
+                };
+
+                f.ShowDialog(this);
+
+                if (changed)
+                {
+                    this.UpdateDayTimeFilterMenu();
+                    Log($"History filter Day and Time: {(this.DayTimeFilterOn() ? this.DayTimeFilterText() : "off")}");
+                    this.cb_filter_masked_Click(null, EventArgs.Empty);   //save the filters and reload History, as the other filters do
+                }
+            }
+            catch (Exception ex)
+            {
+                Log($"Error: History Day and Time filter: {ex.Msg()}");
+            }
+        }
+
         //check if a filter applies on given string of history list entry 
         private bool checkListFilters(History hist)   //string cameraname, string success, string objects_and_confidence
         {
@@ -3157,6 +3372,9 @@ namespace AITool
                 ret = false;
 
             if (!hist.MarkedFalse && !hist.HasMarkedObjects && this.cb_filter_onlymarked != null && this.cb_filter_onlymarked.Checked)
+                ret = false;
+
+            if (ret && !this.DayTimeFilterMatches(hist.Date))
                 ret = false;
 
             bool CameraValid = ((string.Equals(this.comboBox_filter_camera.Text.Trim(), "All Cameras", StringComparison.OrdinalIgnoreCase)) || string.Equals(hist.Camera.Trim(), this.comboBox_filter_camera.Text.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -6771,22 +6989,24 @@ namespace AITool
             {
                 AutoSize = true,
                 Text = "Ask before closing AITool",
-                Margin = new System.Windows.Forms.Padding(16, 3, 3, 3),
+                Anchor = System.Windows.Forms.AnchorStyles.Left,
+                Margin = this.cbMinimizeToTray.Margin,
                 UseVisualStyleBackColor = true
             };
-            System.Windows.Forms.FlowLayoutPanel flow = new System.Windows.Forms.FlowLayoutPanel
+
+            //"Misc Settings" and "Send Errors" above it get three columns of the same width, so the tick boxes
+            //are evenly spaced and line up: Telegram / Pushover above Start with user login / Minimize to Tray /
+            //Ask before closing AITool.
+            foreach (TableLayoutPanel tlp in new TableLayoutPanel[] { this.dbLayoutPanel9, this.dbLayoutPanel3 })
             {
-                AutoSize = true,
-                AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink,
-                WrapContents = false,
-                Anchor = System.Windows.Forms.AnchorStyles.Left,
-                Margin = new System.Windows.Forms.Padding(0),
-                Padding = new System.Windows.Forms.Padding(0)
-            };
-            this.dbLayoutPanel9.Controls.Remove(this.cbMinimizeToTray);
-            flow.Controls.Add(this.cbMinimizeToTray);
-            flow.Controls.Add(this.cbAskBeforeClose);
-            this.dbLayoutPanel9.Controls.Add(flow, 1, 0);
+                tlp.SuspendLayout();
+                tlp.ColumnStyles.Clear();
+                tlp.ColumnCount = 3;
+                for (int i = 0; i < 3; i++)
+                    tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F / 3));
+                tlp.ResumeLayout(true);
+            }
+            this.dbLayoutPanel9.Controls.Add(this.cbAskBeforeClose, 2, 0);
         }
 
         private void exitToolStripMenuItem_Click(object sender, EventArgs e)

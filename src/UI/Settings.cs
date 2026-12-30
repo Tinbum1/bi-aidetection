@@ -58,6 +58,7 @@ namespace AITool
 
             public bool startwithwindows = false;
             public int close_instantly = -1;
+            public bool LogEachPicture = true;               //write one Info line per picture with its result ("Picture: ...jpg: Car (84%) - Relevant"), even at the Info logging level
             public List<Camera> CameraList = new List<Camera>();
             public string deepstack_url = "";
             public string deepstack_adminkey = "";
@@ -170,6 +171,9 @@ namespace AITool
             public bool HistoryFilterAnimals = false;
             public bool HistoryFilterVehicles = false;
             public string HistoryFilterVehicleType = "";   //with Only Vehicles: just this type (e.g. "Car"), "" = any vehicle
+            public string HistoryFilterDay = "";          //History Filters > Day and Time: "" any day | Today | Yesterday | Last7 | yyyy-MM-dd|yyyy-MM-dd (from|to)
+            public string HistoryFilterTimeFrom = "";     //"" any time of day | HH:mm (with HistoryFilterTimeTo; may cross midnight, e.g. 22:00 to 06:00)
+            public string HistoryFilterTimeTo = "";
             public string HistoryFilterPersonType = "";    //with Only People: "Person" or "Face", "" = either
             public string HistoryFilterAnimalType = "";    //with Only Animals: just this animal (e.g. "Fox"), "" = any animal
             public bool HistoryFilterSkipped = false;

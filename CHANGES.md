@@ -1,11 +1,12 @@
-﻿# AITool, with fixes and updates
+# AITool, with fixes and updates
 
 This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (AITool) with fixes and updates. Downloads are on the [Releases](../../releases) page: the installer (with .NET included) or a zip.
 
 ## Latest changes
 
-- **Ask before closing AITool (patch 3):** a new tick box on the Settings tab, next to "Minimize to Tray", turns the "Stop and close AI Tool?" question on or off. Before, once you'd answered "Confirm closing AI Tool every time?", it couldn't be changed.
-- **Other settings (patch 38):** a new "Other settings" button at the bottom of the Settings tab, for settings that were only in the settings file: how many days History is kept, your location for dusk and dawn (with a warning if it's still the default), a tick sound when a picture arrives, and the text size. The buttons along the bottom of the Settings tab are now evenly spaced.
+- **Evenly spaced tick boxes (patch 3):** on the Settings tab, the tick boxes in "Misc Settings" (Start with user login, Minimize to Tray, Ask before closing AITool) and "Send Errors" (Telegram, Pushover) are evenly spaced and line up.
+- **History: Day and Time filter (patch 33):** a "Day and Time" button on the History toolbar, between History Filters and History Settings, shows only pictures from a day (today, yesterday, the last 7 days, or from one date to another) and/or a time of day (e.g. 22:00 to 06:00, across midnight). While it's filtering, the button is pressed in and says what it shows.
+- **One log line per picture (patches 3 and 38):** even at the Info logging level, the log now says what happened to each picture, e.g. "Picture: RearWorkshop....jpg: Car (84%) - Relevant (850 ms)". It can be turned off in Other settings.
 
 ## All changes
 
@@ -32,7 +33,14 @@ saving, so the settings file can't be left half-written.
 Also: the first time you close AITool it asks "Confirm closing AI
 Tool every time?", and there was nowhere to change the answer
 afterwards. The Settings tab now has "Ask before closing AITool"
-next to "Minimize to Tray" to turn the question on or off.
+next to "Minimize to Tray" to turn the question on or off. The tick
+boxes in "Misc Settings" and "Send Errors" are evenly spaced and
+line up.
+Also: with the logging level at Info (the usual), the log didn't say
+what happened to each picture. Now it writes one line per picture
+with its result, e.g. "Picture: RearWorkshop.20261230_164130389.
+RearWorkshop.jpg: Car (84%) - Relevant (850 ms)". It can be turned
+off in Other settings (patch 38).
 
 ### Patch 4: Settings size
 
@@ -352,7 +360,12 @@ choice (e.g. "Vehicles: Car") and is ticked when it's on.
 Also fixes "Only Masked", "Hide Marked Wrongly Relevant" and "Only
 Marked Wrongly Relevant", which did nothing if they were the only
 filter ticked.
-
+Also: a "Day and Time" button on the History toolbar (between
+History Filters and History Settings) shows only pictures from a
+day (today, yesterday, the last 7 days, or from one date to another)
+and/or a time of day (e.g. 22:00 to 06:00, across midnight). While
+it's filtering, the button is pressed in and says what it shows
+(e.g. "Day and Time: Today, 22:00 to 06:00"). Clear turns it off.
 
 ### Patch 34: Mark single objects
 
@@ -452,8 +465,9 @@ The installer can also make desktop shortcuts to them: tick
 Also: an "Other settings" button there, for settings that were only
 in the settings file: how many days History is kept, your location
 for dusk and dawn (with a warning if it's still the default, the
-middle of the USA), a tick sound when a picture arrives, and the
-text size (after restarting AITool). The buttons along the bottom of
+middle of the USA), a tick sound when a picture arrives, the text
+size (after restarting AITool), and whether the log has a line for
+each picture. The buttons along the bottom of
 the Settings tab (Reset, Updates, Scripts, Other settings, Save) are
 evenly spaced.
 
