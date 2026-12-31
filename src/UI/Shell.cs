@@ -1125,6 +1125,7 @@ namespace AITool
                 //---------------------------------------------------------------------------
                 //HISTORY TAB
                 Global_GUI.ConfigureFOLV(this.folv_history, typeof(History), new Font("Segoe UI", (float)9.75, FontStyle.Regular), this.HistoryImageList, GridLines: false);
+                this.SlimListColumns(this.folv_history, new[] { "Date", "Camera", "Success", "IsPerson", "Detections", "Size" });
                 //this.folv_history.EmptyListMsg = "Initializing database";
                 this.cb_showMask.Checked = AppSettings.Settings.HistoryShowMask;
                 this.cb_showObjects.Checked = AppSettings.Settings.HistoryShowObjects;
@@ -1153,6 +1154,7 @@ namespace AITool
                 //CAMERAS TAB
 
                 Global_GUI.ConfigureFOLV(this.FOLV_Cameras, typeof(Camera), new Font("Segoe UI", (float)9.75, FontStyle.Regular), CameraImageList, GridLines: false);
+                this.SlimListColumns(this.FOLV_Cameras, new[] { "Name" });
 
 
                 this.comboBox_filter_camera.SelectedIndex = this.comboBox_filter_camera.FindStringExact("All Cameras"); //select all cameras entry
@@ -3290,6 +3292,43 @@ namespace AITool
             catch (Exception ex)
             {
                 Log($"Debug: Fixing label sizes: {ex.Msg()}");
+            }
+        }
+
+        //The Cameras and History lists make a column for every property of a camera (~100) or History row (~20). Every
+        //cell of every column is drawn each time a list is redrawn (and sized on every visit to the Cameras tab), which
+        //made AITool pause for about half a second at a time on the Cameras tab. So: if the list's saved columns were
+        //put back (AITool saves them when it closes) and no more than 20 show, they're kept: that's the user's choice
+        //(the list's right-click menu). Otherwise (nothing saved, the saved columns no longer match because an update
+        //added properties, or nearly all of them show) only a sensible few are shown.
+        private void SlimListColumns(BrightIdeasSoftware.FastObjectListView folv, string[] show)
+        {
+            try
+            {
+                bool restored = string.Equals(folv.Tag as string, "resizedcols", StringComparison.OrdinalIgnoreCase);   //set when saved columns were put back
+                int visible = folv.AllColumns.Count(c => c.IsVisible);
+                if (restored && visible <= 20)
+                    return;   //keep the columns the user chose
+
+                bool changed = false;
+                foreach (BrightIdeasSoftware.OLVColumn c in folv.AllColumns)
+                {
+                    bool want = show.Any(n => string.Equals(c.AspectName, n, StringComparison.OrdinalIgnoreCase));
+                    if (c.IsVisible != want)
+                    {
+                        c.IsVisible = want;
+                        changed = true;
+                    }
+                }
+                if (changed)
+                {
+                    folv.RebuildColumns();
+                    Log($"Debug: The {folv.Name} list now shows only {string.Join(", ", show)} (right-click its header to choose more columns).");
+                }
+            }
+            catch (Exception ex)
+            {
+                Log($"Debug: Slimming the {folv.Name} list's columns: {ex.Msg()}");
             }
         }
 

@@ -4,7 +4,7 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 
 ## Latest changes
 
-- **No more pauses (patch 39):** AITool paused for a second or more every few seconds on the History tab (it asked Windows for the camera list's text once for every History row; now it reads it once), and about half a second for every picture on the Cameras tab (the camera stats line made Windows lay out the whole tab again each time; now it keeps a fixed size, and labels and the status bar are only changed when their text changes).
+- **No more pauses (patch 39):** AITool paused for a second or more every few seconds on the History tab (it asked Windows for the camera list's text once for every History row; now it reads it once), and on the Cameras tab (the camera list drew a column for every one of a camera's ~100 settings each time it was redrawn, and the stats line made Windows lay out the whole tab for every picture; now the Cameras and History lists show a few useful columns unless you've chosen your own, and labels and the status bar are only changed when their text changes).
 
 ## All changes
 
@@ -504,6 +504,16 @@ text, so each change made Windows lay out the whole tab again. It
 keeps a fixed size now, and like the Overview tab's "Processing..."
 line and the status bar, it's only changed when its text changes
 (the status bar at most once a second).
+The Cameras tab's camera list also made a column for every one of a
+camera's ~100 settings (and the History list one for each of ~20).
+Only Name shows in that narrow list, but every cell was drawn each
+time the list was redrawn, and sized each time you went onto the
+tab. Now, if a list's saved columns can't be put back (nothing saved,
+or an update added settings so they no longer match) or nearly all
+of them show, only a few are shown: Name for cameras; Date, Camera,
+Success, Person, Detections and Size for History. Otherwise the
+columns you chose (right-click the list's header; up to 20) are
+kept.
 
 ### Patch 40: Size learning
 
