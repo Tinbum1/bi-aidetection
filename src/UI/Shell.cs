@@ -4124,6 +4124,7 @@ namespace AITool
                     selectedcam = AppSettings.Settings.CameraList[0];
 
                 Global_GUI.UpdateFOLV(FOLV_Cameras, AppSettings.Settings.CameraList, false, ColumnHeaderAutoResizeStyle.ColumnContent, true, true, selectedcam);
+                try { if (selectedcam != null) this.FOLV_Cameras.FocusedObject = selectedcam; } catch { }   //so the arrow keys start from the selected camera
 
                 if (this.comboBox_filter_camera.Items.Count > 0)
                     this.comboBox_filter_camera.SelectedIndex = oldidxfilters;
@@ -4319,6 +4320,43 @@ namespace AITool
             this.CameraEditTrackingStarted = true;
             try
             {
+                //Arrow keys in the camera list: move the selection ourselves (the list's own key handling
+                //could leave it on the same camera, because its focus mark wasn't on the selected camera)
+                this.FOLV_Cameras.KeyDown += (o, a) =>
+                {
+                    try
+                    {
+                        if (a.Modifiers != System.Windows.Forms.Keys.None)
+                            return;
+                        int n = this.FOLV_Cameras.GetItemCount();
+                        if (n == 0)
+                            return;
+                        int cur = this.FOLV_Cameras.SelectedIndex;
+                        int to;
+                        switch (a.KeyCode)
+                        {
+                            case System.Windows.Forms.Keys.Down: to = cur < 0 ? 0 : cur + 1; break;
+                            case System.Windows.Forms.Keys.Up: to = cur < 0 ? 0 : cur - 1; break;
+                            case System.Windows.Forms.Keys.Home: to = 0; break;
+                            case System.Windows.Forms.Keys.End: to = n - 1; break;
+                            case System.Windows.Forms.Keys.PageDown: to = cur + 10; break;
+                            case System.Windows.Forms.Keys.PageUp: to = cur - 10; break;
+                            default: return;
+                        }
+                        a.Handled = true;
+                        a.SuppressKeyPress = true;
+                        to = Math.Max(0, Math.Min(n - 1, to));
+                        if (to == cur)
+                            return;
+                        this.FOLV_Cameras.SelectedIndex = to;
+                        OLVListItem item = this.FOLV_Cameras.GetItem(to);
+                        if (item != null)
+                            item.Focused = true;
+                        this.FOLV_Cameras.EnsureVisible(to);
+                    }
+                    catch (Exception ex) { Log($"Debug: Camera list arrow key: {ex.Msg()}"); }
+                };
+
                 foreach (System.Windows.Forms.Control c in this.CameraEditControls())
                 {
                     if (c is System.Windows.Forms.CheckBox cb) cb.CheckedChanged += (o, a) => this.UpdateCameraSaveButton();
@@ -4393,7 +4431,7 @@ namespace AITool
             if (c == null)
                 return;
             this.CameraSelectionBusy = true;
-            try { this.FOLV_Cameras.SelectedObject = c; }
+            try { this.FOLV_Cameras.SelectedObject = c; this.FOLV_Cameras.FocusedObject = c; }
             finally { this.CameraSelectionBusy = false; }
         }
 

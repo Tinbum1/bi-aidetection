@@ -9,6 +9,7 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 - **Select... buttons fixed (patch 35):** choosing the input folder (Settings tab and Cameras tab) failed with "Could not load file or assembly 'PresentationFramework'" in the installed releases. They now use Windows' standard "Select folder" window.
 - **Clearer "Path does not exist" (patch 35):** the Log message for a missing picture folder now says where it's set: the Settings tab's Default Input Path and/or which cameras' input folder.
 - **No more lost camera changes (patch 3):** on the Cameras tab, Save says "Save *" when there are unsaved changes, a new "Undo changes" button puts the saved settings back, and picking another camera, leaving the tab or closing AITool asks whether to save them (before, they were thrown away without a word).
+- **Arrow keys on the camera list (patch 3):** Up, Down, Home, End, Page Up and Page Down now move to the next camera (before, the arrow keys could leave it on the same camera).
 
 ## All changes
 
@@ -45,6 +46,9 @@ changes" (next to it) puts the camera's saved settings back, and
 picking another camera, leaving the tab or closing AITool asks
 "Save the changes?" (Yes / No / Cancel; when AITool is closing for
 an update, just Yes / No).
+Also: in the camera list, the arrow keys (and Home, End, Page Up,
+Page Down) could leave it on the same camera. They now move to the
+next camera, asking about unsaved changes as above.
 Also: with the logging level at Info (the usual), the log didn't say
 what happened to each picture. Now it writes one line per picture
 with its result, e.g. "Picture: RearWorkshop.20261230_164130389.
