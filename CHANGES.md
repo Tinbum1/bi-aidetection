@@ -4,8 +4,7 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 
 ## Latest changes
 
-- **Export, import and weekly backup of the settings (patch 38):** Other settings has "Export..." (saves a copy of all the settings to a file you choose), "Import..." (replaces them with such a file and restarts AITool, keeping the current settings as a backup first) and "Weekly backups..." (opens _Settings\Backups, where AITool now keeps a copy of its settings each week, the last 8).
-- **Calendar icon (patch 33):** the History toolbar's "Day and Time" button has a calendar icon, like the other buttons.
+- **Phone page (patch 43):** look through History (with filters, pictures with their boxes, and marking objects as wrong or masking them), pause or resume cameras, and change settings, from a phone or any browser on your home network. Switch it on in Settings tab > Other settings > Phone page, and add users there (Full, or View only). See Patch 43 below for details.
 
 ## All changes
 
@@ -552,6 +551,39 @@ Each time History is opened at a new window size, a "History
 layout:" line in the Log says what sizes were used. (Drag the divider
 between the list and the picture to set the list's width; it's
 remembered.)
+
+### Patch 43: Phone page
+
+A web page served by AITool, for a phone (Android or iPhone) or any
+browser on your home network. Switch it on in Settings tab > Other
+settings > Phone page: tick On, a port (8095 to start with), and
+Users... for who can log in. Each user has a name and password
+(stored only as a one-way hash) and is either Full or View only.
+Other settings shows the address to open on the phone, e.g.
+http://192.168.1.20:8095/ ("Add to Home Screen" makes it open like
+an app). It has three tabs:
+- History: newest first, with a camera list and Filters (the same
+  as the History tab: only relevant or only false / irrelevant;
+  People, Animals and Vehicles; only skipped; only masked; marked
+  wrongly relevant shown, hidden or only those; Day and Time). Tap a
+  picture to see it with its boxes drawn, and step through them.
+  Under it is each object the AI found; Full users can mark one as
+  wrong (as History's right-click menu does), mark or unmark the
+  whole picture, or make a static mask where an object is.
+- Cameras: each camera watching, paused (until when) or off; Full
+  users can pause one for 30 minutes, 1 hour or 4 hours, or resume
+  it, or pause / resume them all.
+- Settings (Full users): a menu of AITool's settings (General,
+  History, Telegram, Pushover, MQTT, Advanced), Cameras and AI
+  servers, each with tabs: e.g. a camera's General, Alerts, Objects
+  (each relevant object's confidence, Min / Max size % and times)
+  and Advanced (every other simple setting, by its settings-file
+  name). A change is saved straight away, and AITool's Settings and
+  Cameras tabs show it too. Passwords and keys are never shown.
+The Log says who paused a camera, marked a picture or changed a
+setting. Away from home, use a VPN (e.g. Tailscale) rather than
+opening a port on your router. Windows may ask whether to allow
+AITool on networks: allow it for private networks.
 
 ### Optional extras (not in the releases)
 

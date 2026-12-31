@@ -59,6 +59,10 @@ namespace AITool
             public bool startwithwindows = false;
             public int close_instantly = -1;
             public bool LogEachPicture = true;               //write one Info line per picture with its result ("Picture: ...jpg: Car (84%) - Relevant"), even at the Info logging level
+            public bool PhonePageEnabled = false;            //phone page (optional extra): History and pausing cameras from a phone's browser on your network
+            public int PhonePagePort = 8095;
+            public string PhonePagePasswordEncrypted = "";   //(first test version: one password; now Users, see PhonePageUsers)
+            public List<PhoneUser> PhonePageUsers = new List<PhoneUser>();   //phone page users: name, password hash, full or view only
             public List<Camera> CameraList = new List<Camera>();
             public string deepstack_url = "";
             public string deepstack_adminkey = "";

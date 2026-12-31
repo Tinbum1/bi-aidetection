@@ -369,7 +369,28 @@ namespace AITool
                 FlowLayoutPanel btns = Row(ok, cancel);
                 btns.Anchor = AnchorStyles.Right;
                 btns.Margin = new System.Windows.Forms.Padding(0, 12, 0, 0);
-                t.Controls.Add(btns, 1, 11);
+                //Phone page (optional extra)
+                CheckBox cbPhone = new CheckBox { Text = "On", AutoSize = true, Checked = AppSettings.Settings.PhonePageEnabled, Margin = new System.Windows.Forms.Padding(3, 8, 3, 3) };
+                NumericUpDown nudPort = new NumericUpDown { Minimum = 1024, Maximum = 65535, Width = 70, Value = Math.Max(1024, Math.Min(65535, AppSettings.Settings.PhonePagePort)) };
+                //The first test version had one password: it becomes the user "admin" (full rights)
+                if ((AppSettings.Settings.PhonePageUsers == null || AppSettings.Settings.PhonePageUsers.Count == 0) && AppSettings.Settings.PhonePagePasswordEncrypted.Decrypt().IsNotEmpty())
+                {
+                    PhoneUser admin = new PhoneUser { Name = "admin", CanChange = true };
+                    admin.SetPassword(AppSettings.Settings.PhonePagePasswordEncrypted.Decrypt());
+                    AppSettings.Settings.PhonePageUsers = new List<PhoneUser> { admin };
+                    AppSettings.Settings.PhonePagePasswordEncrypted = "";
+                }
+                System.Windows.Forms.Button btUsers = new System.Windows.Forms.Button { AutoSize = true, Height = 26 };
+                void UsersText() => btUsers.Text = $"Users... ({AppSettings.Settings.PhonePageUsers?.Count ?? 0})";
+                UsersText();
+                btUsers.Click += (o, a) => { this.ShowPhoneUsers(f); UsersText(); };
+                t.Controls.Add(L("Phone page:", true), 0, 12);
+                t.Controls.Add(Row(cbPhone, L("Port"), nudPort, btUsers), 1, 12);
+                t.Controls.Add(Note("Look through History (with the boxes drawn) and pause or resume cameras from a phone or any browser on your home network. " +
+                    "On the phone, open " + string.Join(" or ", PhoneServer.Addresses((int)nudPort.Value)) + " and log in with a user name and password from Users... (Full users can also pause cameras and change settings; View only users can only look). " +
+                    "Windows may ask whether to allow AITool on the network: allow it for private networks. Away from home, use a VPN (e.g. Tailscale) rather than opening a port on your router. " +
+                    "Now: " + PhoneServer.Status, System.Drawing.Color.DimGray), 1, 13);
+                t.Controls.Add(btns, 1, 14);
                 f.AcceptButton = ok;
                 f.CancelButton = cancel;
                 f.Controls.Add(t);
@@ -388,6 +409,17 @@ namespace AITool
                     AppSettings.Settings.MaxHistoryAgeDays = (int)nudDays.Value;
                     AppSettings.Settings.LocalLatitude = lat;
                     AppSettings.Settings.LocalLongitude = lng;
+
+                    if (cbPhone.Checked && (AppSettings.Settings.PhonePageUsers == null || AppSettings.Settings.PhonePageUsers.Count == 0))
+                    {
+                        MessageBox.Show(f, "Add at least one user for the phone page first (Users...).", "Other settings", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                    bool phoneChanged = AppSettings.Settings.PhonePageEnabled != cbPhone.Checked || AppSettings.Settings.PhonePagePort != (int)nudPort.Value;
+                    AppSettings.Settings.PhonePageEnabled = cbPhone.Checked;
+                    AppSettings.Settings.PhonePagePort = (int)nudPort.Value;
+                    if (phoneChanged)
+                        PhoneServer.Restart();
 
                     AppSettings.Settings.LogEachPicture = cbLogPic.Checked;
                     AppSettings.Settings.Tick = cbTick.Checked;
@@ -417,6 +449,143 @@ namespace AITool
             catch (Exception ex)
             {
                 Log($"Error: Other settings: {ex.Msg()}");
+            }
+        }
+
+        //Other settings > Phone page > Users...: who can log in to the phone page. Full users can also pause
+        //cameras and change settings; View only users can only look at History and the cameras.
+        private void ShowPhoneUsers(System.Windows.Forms.IWin32Window owner)
+        {
+            try
+            {
+                if (AppSettings.Settings.PhonePageUsers == null)
+                    AppSettings.Settings.PhonePageUsers = new List<PhoneUser>();
+                List<PhoneUser> users = AppSettings.Settings.PhonePageUsers;
+
+                using System.Windows.Forms.Form f = new System.Windows.Forms.Form
+                {
+                    Text = "Phone page users",
+                    FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog,
+                    MaximizeBox = false,
+                    MinimizeBox = false,
+                    ShowInTaskbar = false,
+                    StartPosition = System.Windows.Forms.FormStartPosition.CenterParent,
+                    AutoSize = true,
+                    AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink,
+                    Font = this.Font,
+                    Padding = new System.Windows.Forms.Padding(12)
+                };
+                TableLayoutPanel t = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, Dock = DockStyle.Fill };
+                ListBox lb = new ListBox { Width = 220, Height = 160 };
+                TextBox tbName = new TextBox { Width = 180 };
+                TextBox tbPw = new TextBox { Width = 180, UseSystemPasswordChar = true };
+                CheckBox cbFull = new CheckBox { Text = "Full: can pause cameras and change settings", AutoSize = true, Checked = true };
+                System.Windows.Forms.Label note = new System.Windows.Forms.Label { AutoSize = true, MaximumSize = new System.Drawing.Size(260, 0), ForeColor = System.Drawing.Color.DimGray,
+                    Text = "Pick a user to change them; leave Password empty to keep theirs. Passwords are stored as a one-way hash, so they can't be shown again." };
+                System.Windows.Forms.Button btSave = new System.Windows.Forms.Button { Text = "Add / Update", AutoSize = true };
+                System.Windows.Forms.Button btNew = new System.Windows.Forms.Button { Text = "New", AutoSize = true };
+                System.Windows.Forms.Button btDel = new System.Windows.Forms.Button { Text = "Remove", AutoSize = true };
+                System.Windows.Forms.Button btClose = new System.Windows.Forms.Button { Text = "Close", AutoSize = true, DialogResult = DialogResult.OK };
+
+                FlowLayoutPanel right = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Margin = new System.Windows.Forms.Padding(12, 0, 0, 0) };
+                right.Controls.Add(new System.Windows.Forms.Label { Text = "User name", AutoSize = true });
+                right.Controls.Add(tbName);
+                right.Controls.Add(new System.Windows.Forms.Label { Text = "Password (at least 6 characters)", AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 8, 3, 0) });
+                right.Controls.Add(tbPw);
+                right.Controls.Add(cbFull);
+                FlowLayoutPanel rb = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+                rb.Controls.Add(btSave);
+                rb.Controls.Add(btNew);
+                rb.Controls.Add(btDel);
+                right.Controls.Add(rb);
+                right.Controls.Add(note);
+                t.Controls.Add(lb, 0, 0);
+                t.Controls.Add(right, 1, 0);
+                FlowLayoutPanel bottom = new FlowLayoutPanel { AutoSize = true, Anchor = AnchorStyles.Right, Margin = new System.Windows.Forms.Padding(0, 10, 0, 0) };
+                bottom.Controls.Add(btClose);
+                t.Controls.Add(bottom, 1, 1);
+                f.Controls.Add(t);
+                f.CancelButton = btClose;
+
+                void Fill(string select = null)
+                {
+                    lb.Items.Clear();
+                    foreach (PhoneUser u in users.OrderBy(u => u.Name))
+                        lb.Items.Add(u.Name + (u.CanChange ? "" : "  (view only)"));
+                    if (select != null)
+                        for (int i = 0; i < lb.Items.Count; i++)
+                            if (((string)lb.Items[i]).Split(' ')[0] == select)
+                                lb.SelectedIndex = i;
+                }
+                PhoneUser Selected() => lb.SelectedIndex < 0 ? null : users.OrderBy(u => u.Name).ElementAt(lb.SelectedIndex);
+                lb.SelectedIndexChanged += (o, a) =>
+                {
+                    PhoneUser u = Selected();
+                    if (u == null)
+                        return;
+                    tbName.Text = u.Name;
+                    tbPw.Text = "";
+                    cbFull.Checked = u.CanChange;
+                };
+                btNew.Click += (o, a) => { lb.ClearSelected(); tbName.Text = ""; tbPw.Text = ""; cbFull.Checked = true; tbName.Focus(); };
+                btSave.Click += (o, a) =>
+                {
+                    string name = tbName.Text.Trim();
+                    if (name.Length == 0 || name.Contains(':') || name.Contains(' '))
+                    {
+                        MessageBox.Show(f, "Enter a user name, without spaces or colons.", "Phone page users", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                    PhoneUser u = users.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+                    PhoneUser sel = Selected();
+                    if (sel != null && u == null)
+                        u = sel;   //renaming the selected user
+                    bool isNew = u == null;
+                    if (isNew && tbPw.Text.Length < 6)
+                    {
+                        MessageBox.Show(f, "A new user needs a password of at least 6 characters.", "Phone page users", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                    if (!isNew && tbPw.Text.Length > 0 && tbPw.Text.Length < 6)
+                    {
+                        MessageBox.Show(f, "The password needs at least 6 characters (or leave it empty to keep the old one).", "Phone page users", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                    if (isNew)
+                    {
+                        u = new PhoneUser();
+                        users.Add(u);
+                    }
+                    u.Name = name;
+                    u.CanChange = cbFull.Checked;
+                    if (tbPw.Text.Length > 0)
+                        u.SetPassword(tbPw.Text);
+                    tbPw.Text = "";
+                    PhoneServer.UsersChanged();
+                    AppSettings.SaveAsync(true);
+                    Log($"Phone page: user '{name}' {(isNew ? "added" : "updated")} ({(u.CanChange ? "full" : "view only")}).");
+                    Fill(name);
+                };
+                btDel.Click += (o, a) =>
+                {
+                    PhoneUser u = Selected();
+                    if (u == null)
+                        return;
+                    if (MessageBox.Show(f, $"Remove the user '{u.Name}'?", "Phone page users", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                        return;
+                    users.Remove(u);
+                    PhoneServer.UsersChanged();
+                    AppSettings.SaveAsync(true);
+                    Log($"Phone page: user '{u.Name}' removed.");
+                    tbName.Text = ""; tbPw.Text = "";
+                    Fill();
+                };
+                Fill();
+                f.ShowDialog(owner);
+            }
+            catch (Exception ex)
+            {
+                Log($"Error: Phone page users: {ex.Msg()}");
             }
         }
         //Other settings > Export...: saves the settings now, then copies the settings file to where you choose
@@ -850,6 +1019,20 @@ namespace AITool
             this.StartSizeLearningTimer();
             this.StartUpdateCheckTimer();
             this.AddScriptMenus();
+            PhoneServer.Start();   //phone page (optional extra), if it's switched on in Other settings
+            //marking from the phone uses the History menu's own code, on the window's thread
+            PhoneServer.RelevantIndexes = h => RelevantIndexes(h);
+            PhoneServer.ToggleObjectMark = (h, i) =>
+            {
+                try { this.Invoke(new System.Windows.Forms.MethodInvoker(() => this.ToggleObjectMark(h, i))); }
+                catch (Exception ex) { Log($"Phone page: marking failed: {ex.Msg()}"); }
+            };
+            //settings changed from the phone: show them in the Settings and Cameras tabs too
+            PhoneSettings.Changed += () =>
+            {
+                try { this.BeginInvoke(new System.Windows.Forms.MethodInvoker(() => { this.LoadSettingsTab(); this.DisplayCameraSettings(); })); }
+                catch { }
+            };
             //PlayOOG("D:\\TEMP\\AwACAgEAAxkBAAI7OGGhP0AhP-aBlubv3Vbq4OahTbkAAy4CAAJ59AlFMssC4x5Yy3wiBA.ogg");
 
             //using var synth = new SpeechSynthesizer();
@@ -912,6 +1095,13 @@ namespace AITool
             Stopwatch sw = Stopwatch.StartNew();
 
             await AITOOL.InitializeBackend();
+
+            //The phone page starts again here, once the settings are loaded (when the window first opens they may not be
+            //yet), and once more 30 seconds after start in case anything was still starting. It does nothing if it's on.
+            PhoneServer.Start();
+            System.Windows.Forms.Timer phoneStart = new System.Windows.Forms.Timer { Interval = 30000 };
+            phoneStart.Tick += (phoneSender, phoneArgs) => { phoneStart.Stop(); phoneStart.Dispose(); PhoneServer.Start(); };
+            phoneStart.Start();
 
 
             //Camera testcam = GetCamera("c:\\test\\CAMNAME.1.123456.jpg");
@@ -4588,6 +4778,7 @@ namespace AITool
 
                     //save settings in any case, and WAIT for the save to finish.
                     //The settings file can be tens of MB; exiting mid-write truncates it.
+                    PhoneServer.Stop();
                     SaveSettingsBeforeExit();
 
                     //if (AITOOL.DeepStackServerControl.IsInstalled && AITOOL.DeepStackServerControl.IsStarted && AppSettings.Settings.deepstack_autostart)
