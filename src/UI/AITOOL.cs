@@ -2021,6 +2021,29 @@ namespace AITool
 
         static ThreadSafe.Boolean FileWatcherHasError = new ThreadSafe.Boolean(false);
 
+        //Where a watched picture folder comes from, for the "Path does not exist" message: the Settings tab's
+        //Default Input Path and/or the cameras whose own input folder it is.
+        public static string WhereIsInputPathSet(string path)
+        {
+            try
+            {
+                string p = (path ?? "").Trim().TrimEnd('\\');
+                List<string> where = new List<string>();
+                if (string.Equals((AppSettings.Settings.input_path ?? "").Trim().TrimEnd('\\'), p, StringComparison.OrdinalIgnoreCase))
+                    where.Add("Settings tab > Default Input Path");
+                List<string> cams = AppSettings.Settings.CameraList
+                    .Where(c => string.Equals((c.input_path ?? "").Trim().TrimEnd('\\'), p, StringComparison.OrdinalIgnoreCase))
+                    .Select(c => c.Name).ToList();
+                if (cams.Count > 0)
+                    where.Add($"Cameras tab > input folder of {string.Join(", ", cams)}");
+                return where.Count > 0 ? string.Join("; ", where) : "unknown";
+            }
+            catch
+            {
+                return "unknown";
+            }
+        }
+
         public static async Task<FileSystemWatcher> CreateFileWatcherAsync(string path, bool IncludeSubdirectories = false, string filter = "*.jpg")
         {
             using var Trace = new Trace();  //This c# 8.0 using feature will auto dispose when the function is done.
@@ -2056,7 +2079,7 @@ namespace AITool
                     else
                     {
                         FileWatcherHasError = true;
-                        Log($"Error: Path does not exist. Time={sw.ElapsedMilliseconds}ms: " + path);
+                        Log($"Error: Path does not exist. Time={sw.ElapsedMilliseconds}ms: {path} (set in: {WhereIsInputPathSet(path)})");
                     }
                 }
             }

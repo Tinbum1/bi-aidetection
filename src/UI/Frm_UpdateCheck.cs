@@ -362,6 +362,39 @@ namespace AITool
         //Starts the installer once this AITool has closed, so the installer can replace its files. A hidden
         //PowerShell waits for this process to end (up to 2 minutes), then starts the installer, which asks
         //Windows for permission as usual. Returns false if that couldn't be started.
+        //Downloads a release's installer to the Downloads folder (or Temp) and returns its full path. Used by the
+        //Download button and by the automatic check's "Yes".
+        public static async Task<string> DownloadSetupAsync(Octokit.Release release)
+        {
+            ReleaseAsset asset = SetupAsset(release);
+            if (asset == null)
+                throw new InvalidOperationException("This release has no installer.");
+            string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+            if (!Directory.Exists(folder))
+                folder = Path.GetTempPath();
+            string filename = Path.Combine(folder, asset.Name);
+            using (System.Net.Http.HttpClient http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromMinutes(15) })
+            {
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("AITOOL-PATCHED");
+                byte[] data = await http.GetByteArrayAsync(asset.BrowserDownloadUrl);
+                System.IO.File.WriteAllBytes(filename, data);
+            }
+            AITOOL.Log($"Downloaded {asset.Name} ({asset.Size / 1024 / 1024} MB) to {folder}");
+            return filename;
+        }
+
+        //After a download: remember it (the next start checks it was installed) and start the installer once AITool
+        //has closed. Returns false if the installer couldn't be started.
+        public static bool InstallAfterExit(string filename, System.Version newVersion)
+        {
+            if (!StartInstallerAfterExit(filename))
+                return false;
+            AppSettings.Settings.UpdatePendingInstaller = filename;
+            AppSettings.Settings.UpdatePendingVersion = newVersion != null ? newVersion.ToString() : "";
+            AITOOL.Log($"Closing AITool to run the installer {Path.GetFileName(filename)}.");
+            return true;
+        }
+
         public static bool StartInstallerAfterExit(string installer)
         {
             try
@@ -404,18 +437,7 @@ namespace AITool
                 bt_InstallBeta.Enabled = false;
                 bt_InstallBeta.Text = "Downloading";
 
-                string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-                if (!Directory.Exists(folder))
-                    folder = Path.GetTempPath();
-                string filename = Path.Combine(folder, asset.Name);
-
-                using (System.Net.Http.HttpClient http = new System.Net.Http.HttpClient())
-                {
-                    http.DefaultRequestHeaders.UserAgent.ParseAdd("AITOOL-PATCHED");
-                    byte[] data = await http.GetByteArrayAsync(asset.BrowserDownloadUrl);
-                    System.IO.File.WriteAllBytes(filename, data);
-                }
-                Log($"Downloaded {asset.Name} ({asset.Size / 1024 / 1024} MB) to {folder}");
+                string filename = await DownloadSetupAsync(this.LatestPatched);
 
                 //The message is owned by an invisible always-on-top window, so nothing else (such as the
                 //Downloads folder) can cover it.
@@ -438,13 +460,8 @@ namespace AITool
 
                 if (answer == DialogResult.OK)
                 {
-                    if (StartInstallerAfterExit(filename))
+                    if (InstallAfterExit(filename, ReleaseVersion(this.LatestPatched)))
                     {
-                        //Remember it, so the next start can tell whether the update was installed
-                        System.Version newver = ReleaseVersion(this.LatestPatched);
-                        AppSettings.Settings.UpdatePendingInstaller = filename;
-                        AppSettings.Settings.UpdatePendingVersion = newver != null ? newver.ToString() : "";
-                        Log($"Closing AITool to run the installer {asset.Name}.");
                         //OK closes this window with OK, and Shell then closes AITool (saving its settings first)
                         this.DialogResult = DialogResult.OK;
                         this.Close();

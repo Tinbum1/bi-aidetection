@@ -4,7 +4,11 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 
 ## Latest changes
 
-- **No more pauses (patch 39):** AITool paused for a second or more every few seconds on the History tab (it asked Windows for the camera list's text once for every History row; now it reads it once), and on the Cameras tab (the camera list drew a column for every one of a camera's ~100 settings each time it was redrawn, and the stats line made Windows lay out the whole tab for every picture; now the Cameras and History lists show a few useful columns unless you've chosen your own, and labels and the status bar are only changed when their text changes).
+- **Backup folder (patch 38):** Other settings > Backup folder chooses where the weekly settings backups go (remembered), with "Back up now", "Open" and "Default" (_Settings\Backups). If the chosen folder can't be used, the default is used and the Log says so.
+- **Update straight away (patch 41):** when the automatic check finds a newer release, "Yes" now downloads it and installs it straight away (AITool closes and the installer runs), instead of opening Check for updates. If the download fails, Check for updates opens so you can try again.
+- **Select... buttons fixed (patch 35):** choosing the input folder (Settings tab and Cameras tab) failed with "Could not load file or assembly 'PresentationFramework'" in the installed releases. They now use Windows' standard "Select folder" window.
+- **Clearer "Path does not exist" (patch 35):** the Log message for a missing picture folder now says where it's set: the Settings tab's Default Input Path and/or which cameras' input folder.
+- **No more lost camera changes (patch 3):** on the Cameras tab, Save says "Save *" when there are unsaved changes, a new "Undo changes" button puts the saved settings back, and picking another camera, leaving the tab or closing AITool asks whether to save them (before, they were thrown away without a word).
 
 ## All changes
 
@@ -34,6 +38,13 @@ afterwards. The Settings tab now has "Ask before closing AITool"
 next to "Minimize to Tray" to turn the question on or off. The tick
 boxes in "Misc Settings" and "Send Errors" are evenly spaced and
 line up.
+Also: on the Cameras tab, Save only saves the camera that's shown,
+and picking another camera threw away unsaved changes without a
+word. Now Save says "Save *" when there are unsaved changes, "Undo
+changes" (next to it) puts the camera's saved settings back, and
+picking another camera, leaving the tab or closing AITool asks
+"Save the changes?" (Yes / No / Cancel; when AITool is closing for
+an update, just Yes / No).
 Also: with the logging level at Info (the usual), the log didn't say
 what happened to each picture. Now it writes one line per picture
 with its result, e.g. "Picture: RearWorkshop.20261230_164130389.
@@ -402,7 +413,14 @@ Runtime on the PC (add /DSELFCONTAINED to ISCC to do the same).
 original, unpatched 2024 installer.)
 It keeps your _Settings folder, and installs into the folder AITool
 last ran from.
-
+Also: with the self-contained installer, the Select... buttons for the
+input folder (Settings tab and Cameras tab) failed with "Could not
+load file or assembly 'PresentationFramework'": their folder picker
+needed WPF, which isn't included. They now use Windows Forms' own
+folder picker (the same Windows "Select folder" window).
+And the Log's "Path does not exist" message for a picture folder now
+says where that folder is set: the Settings tab's Default Input Path
+and/or the cameras whose own input folder it is.
 
 ### Patch 36: Check for updates
 
@@ -466,10 +484,15 @@ for dusk and dawn (with a warning if it's still the default, the
 middle of the USA), a tick sound when a picture arrives, the text
 size (after restarting AITool), whether the log has a line for
 each picture, and the settings file: "Export..." saves a copy of all
-the settings to a file you choose, "Import..." replaces them with
-such a file and restarts AITool (keeping the current settings as a
-backup first), and "Weekly backups..." opens _Settings\Backups, where
-AITool now keeps a copy of its settings each week (the last 8). The buttons along the bottom of
+the settings to a file you choose, and "Import..." replaces them
+with such a file and restarts AITool (keeping the current settings
+as a backup first). AITool now also keeps a copy of its settings
+each week (the last 8) in a backup folder: _Settings\Backups, or one
+you choose with Backup folder > Change... (remembered; e.g. on
+another drive). "Back up now" makes one straight away, "Open" opens
+the folder, and "Default" goes back to _Settings\Backups. If the
+chosen folder can't be used (e.g. a drive that isn't connected),
+the default is used and the Log says so. The buttons along the bottom of
 the Settings tab (Reset, Updates, Scripts, Other settings, Save) are
 evenly spaced.
 
@@ -550,13 +573,16 @@ Monthly" (Daily to start with). A couple of minutes after AITool
 starts, and then whenever a check is due, it looks up the newest
 release (one quick lookup on GitHub). If it's newer than the AITool
 you're running, a message says so ("AITool 3.5.30 is available (you
-have 3.4.21)"): Yes opens Check for updates to download it, No
-reminds you at the next check, Cancel skips that version. When
+have 3.4.21)"): Yes downloads it and installs it straight away
+(AITool closes and the installer runs; if the download fails, Check
+for updates opens instead), No reminds you at the next check, Cancel
+skips that version. When
 AITool is minimised to the tray, the note comes from the tray icon
 instead (click it to open Check for updates). Builds made on your PC
 (3.0.0) aren't told about releases, as their number can't be
 compared; the check is just logged.
-After Download > OK, the next start checks the update was installed.
+After Yes, or Download > OK, the next start checks the update was
+installed.
 If AITool is still the older version (for example the installer was
 cancelled), it says so and opens your Downloads folder with the
 installer selected.

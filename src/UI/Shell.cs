@@ -332,10 +332,49 @@ namespace AITool
                 System.Windows.Forms.Button btImport = new System.Windows.Forms.Button { Text = "Import...", Width = 90, Height = 26 };
                 t.Controls.Add(L("Settings file:", true), 0, 9);
                 t.Controls.Add(Row(btExport, btImport), 1, 9);
-                System.Windows.Forms.Button btBackups = new System.Windows.Forms.Button { Text = "Weekly backups...", AutoSize = true, Height = 26 };
-                ((FlowLayoutPanel)t.GetControlFromPosition(1, 9)).Controls.Add(btBackups);
-                btBackups.Click += (o, a) => { System.IO.Directory.CreateDirectory(SettingsBackupFolder); Global.OpenWithWindows(SettingsBackupFolder); };
-                t.Controls.Add(Note("Export saves a copy of all AITool's settings (cameras, AI servers, masks...) to a file you choose. Import replaces all settings with such a file and restarts AITool; your current settings are kept as a backup first. AITool also keeps a copy of its settings each week (the last 8) in _Settings\\Backups (Weekly backups... opens it). These files hold your passwords and keys, so keep them somewhere safe.", System.Drawing.Color.DimGray), 1, 10);
+
+                //Backup folder for the weekly backups (remembered; "Default" = _Settings\Backups)
+                System.Windows.Forms.Label lbBackup = new System.Windows.Forms.Label { AutoSize = false, AutoEllipsis = true, Width = 230, Height = 22, TextAlign = System.Drawing.ContentAlignment.MiddleLeft, Margin = new System.Windows.Forms.Padding(3, 5, 3, 3) };
+                System.Windows.Forms.Button btBkChange = new System.Windows.Forms.Button { Text = "Change...", AutoSize = true, Height = 26 };
+                System.Windows.Forms.Button btBkOpen = new System.Windows.Forms.Button { Text = "Open", AutoSize = true, Height = 26 };
+                System.Windows.Forms.Button btBkNow = new System.Windows.Forms.Button { Text = "Back up now", AutoSize = true, Height = 26 };
+                System.Windows.Forms.Button btBkDefault = new System.Windows.Forms.Button { Text = "Default", AutoSize = true, Height = 26 };
+                void BackupText()
+                {
+                    string bf = SettingsBackupFolder;
+                    lbBackup.Text = bf;
+                    this.toolTip1.SetToolTip(lbBackup, bf);
+                }
+                BackupText();
+                t.Controls.Add(L("Backup folder:", true), 0, 8);
+                t.Controls.Add(Row(lbBackup, btBkChange, btBkOpen, btBkNow, btBkDefault), 1, 8);
+                btBkOpen.Click += (o, a) => { System.IO.Directory.CreateDirectory(SettingsBackupFolder); Global.OpenWithWindows(SettingsBackupFolder); };
+                btBkChange.Click += async (o, a) =>
+                {
+                    using FolderBrowserDialog fbd = new FolderBrowserDialog { Description = "Where should AITool keep its weekly settings backups?", UseDescriptionForTitle = true, SelectedPath = SettingsBackupFolder, ShowNewFolderButton = true };
+                    if (fbd.ShowDialog(f) != DialogResult.OK || fbd.SelectedPath.IsEmpty())
+                        return;
+                    AppSettings.Settings.SettingsBackupFolder = fbd.SelectedPath;
+                    await AppSettings.SaveAsync(true);
+                    BackupText();
+                    Log($"Settings backup folder set to {fbd.SelectedPath}");
+                    string made = await this.WeeklySettingsBackupAsync(true);   //a backup there straight away
+                    if (made != null)
+                        MessageBox.Show(f, $"Weekly settings backups will go to:\r\n{SettingsBackupFolder}\r\n\r\nOne was made there now.", "Backup folder", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                };
+                btBkDefault.Click += async (o, a) =>
+                {
+                    AppSettings.Settings.SettingsBackupFolder = "";
+                    await AppSettings.SaveAsync(true);
+                    BackupText();
+                    Log($"Settings backup folder set back to {SettingsBackupFolder}");
+                };
+                btBkNow.Click += async (o, a) =>
+                {
+                    string made = await this.WeeklySettingsBackupAsync(true);
+                    MessageBox.Show(f, made != null ? $"AITool's settings were backed up to:\r\n{made}" : "The backup couldn't be made: see the Log.", "Back up now", MessageBoxButtons.OK, made != null ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+                };
+                t.Controls.Add(Note("Export saves a copy of all AITool's settings (cameras, AI servers, masks...) to a file you choose. Import replaces all settings with such a file and restarts AITool; your current settings are kept as a backup first. AITool also keeps a copy of its settings each week (the last 8) in the Backup folder above (Change... picks another, e.g. on another drive; Default puts it back to _Settings\\Backups). These files hold your passwords and keys, so keep them somewhere safe.", System.Drawing.Color.DimGray), 1, 10);
                 btExport.Click += async (o, a) => await this.ExportSettingsAsync(f);
                 btImport.Click += (o, a) =>
                 {
@@ -663,8 +702,31 @@ namespace AITool
         }
 
         //Weekly backup of the settings: once a week (checked at start and every 6 hours) the settings file is copied
-        //to _Settings\Backups as "AITool.Settings yyyy-MM-dd.json", and only the newest 8 are kept.
-        private static string SettingsBackupFolder => Path.Combine(Path.GetDirectoryName(AppSettings.Settings.SettingsFileName), "Backups");
+        //to the backup folder as "AITool.Settings yyyy-MM-dd.json", and only the newest 8 are kept. The folder is the
+        //one chosen in Other settings > Backup folder, or _Settings\Backups; if the chosen one can't be used (e.g. a
+        //drive that isn't connected) the default is used and the Log says so.
+        private static string DefaultBackupFolder => Path.Combine(Path.GetDirectoryName(AppSettings.Settings.SettingsFileName), "Backups");
+
+        private static string SettingsBackupFolder
+        {
+            get
+            {
+                string chosen = AppSettings.Settings.SettingsBackupFolder;
+                if (chosen.IsNotEmpty())
+                {
+                    try
+                    {
+                        System.IO.Directory.CreateDirectory(chosen);
+                        return chosen;
+                    }
+                    catch (Exception ex)
+                    {
+                        Log($"Warn: The settings backup folder {chosen} can't be used ({ex.Message}), so {DefaultBackupFolder} is used instead.");
+                    }
+                }
+                return DefaultBackupFolder;
+            }
+        }
         private System.Windows.Forms.Timer SettingsBackupTimer = null;
 
         private void StartSettingsBackupTimer()
@@ -680,17 +742,18 @@ namespace AITool
             this.SettingsBackupTimer.Start();
         }
 
-        private async Task WeeklySettingsBackupAsync()
+        //force: make one now (Back up now, or a new folder), even if the last is less than a week old. Returns the file made, or null.
+        private async Task<string> WeeklySettingsBackupAsync(bool force = false)
         {
             try
             {
                 if (IsClosing || AppSettings.Settings.SettingsFileName.IsEmpty() || !System.IO.File.Exists(AppSettings.Settings.SettingsFileName))
-                    return;
+                    return null;
                 string folder = SettingsBackupFolder;
                 System.IO.Directory.CreateDirectory(folder);
                 List<FileInfo> backups = new DirectoryInfo(folder).GetFiles("AITool.Settings *.json").OrderByDescending(fi => fi.LastWriteTime).ToList();
-                if (backups.Count > 0 && (DateTime.Now - backups[0].LastWriteTime).TotalDays < 7)
-                    return;
+                if (!force && backups.Count > 0 && (DateTime.Now - backups[0].LastWriteTime).TotalDays < 7)
+                    return null;
 
                 await AppSettings.SaveAsync(true);
                 string dest = Path.Combine(folder, $"AITool.Settings {DateTime.Now:yyyy-MM-dd}.json");
@@ -702,10 +765,12 @@ namespace AITool
                 {
                     try { old.Delete(); } catch { }
                 }
+                return dest;
             }
             catch (Exception ex)
             {
                 Log($"Error: Weekly settings backup: {ex.Msg()}");
+                return null;
             }
         }
 
@@ -877,6 +942,39 @@ namespace AITool
             }
         }
 
+        //The automatic check's "Yes": download the installer, then close AITool and start it (as Check for updates >
+        //Download > OK does). If anything goes wrong, Check for updates opens instead.
+        private async Task DownloadAndInstallUpdateAsync(Octokit.Release release, System.Version latest)
+        {
+            string filename = null;
+            try
+            {
+                using Global_GUI.CursorWait cw = new Global_GUI.CursorWait();
+                this.UpdateStats($"Downloading AITool {latest}...");
+                filename = await Frm_UpdateCheck.DownloadSetupAsync(release);
+            }
+            catch (Exception ex)
+            {
+                Log($"Update check: the download failed: {ex.Msg()}");
+                MessageBox.Show(this, "The update couldn't be downloaded (" + ex.Message + "). Check for updates will open, so you can try again.", "AITool update", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                this.bt_CheckUpdates_Click(this, EventArgs.Empty);
+                return;
+            }
+            finally
+            {
+                this.UpdateStats("Idle.");
+            }
+
+            if (!Frm_UpdateCheck.InstallAfterExit(filename, latest))
+            {
+                MessageBox.Show(this, $"The installer was downloaded, but couldn't be started. Close AITool (tray icon > Exit), then run {Path.GetFileName(filename)} from your Downloads folder.", "AITool update", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                try { System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{filename}\""); } catch { }
+                return;
+            }
+            CloseImmediately = true;
+            Application.Exit();   //saves the settings first; the installer starts once AITool has closed
+        }
+
         private async Task AutoCheckForUpdatesAsync()
         {
             int days = AppSettings.Settings.UpdateAutoCheckDays;
@@ -921,9 +1019,9 @@ namespace AITool
                         this.notifyIcon.ShowBalloonTip(20000, "AITool update", this.UpdateAvailableText + " Click here to see it.", ToolTipIcon.Info);
                     return;
                 }
-                DialogResult r = MessageBox.Show(this, this.UpdateAvailableText + "\r\n\r\nYes: open Check for updates, to download it\r\nNo: remind me at the next check\r\nCancel: skip this version", "AITool update", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Information);
+                DialogResult r = MessageBox.Show(this, this.UpdateAvailableText + "\r\n\r\nYes: download and install it now (AITool closes while the installer runs; your settings, cameras and history are kept)\r\nNo: remind me at the next check\r\nCancel: skip this version", "AITool update", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Information);
                 if (r == DialogResult.Yes)
-                    this.bt_CheckUpdates_Click(this, EventArgs.Empty);
+                    await this.DownloadAndInstallUpdateAsync(release, latest);
                 else if (r == DialogResult.Cancel)
                 {
                     AppSettings.Settings.UpdateSkipVersion = latest.ToString();
@@ -1030,7 +1128,8 @@ namespace AITool
             //settings changed from the phone: show them in the Settings and Cameras tabs too
             PhoneSettings.Changed += () =>
             {
-                try { this.BeginInvoke(new System.Windows.Forms.MethodInvoker(() => { this.LoadSettingsTab(); this.DisplayCameraSettings(); })); }
+                //(the Cameras tab isn't refreshed over unsaved camera changes)
+                try { this.BeginInvoke(new System.Windows.Forms.MethodInvoker(() => { this.LoadSettingsTab(); if (!this.CameraIsDirty) this.DisplayCameraSettings(); })); }
                 catch { }
             };
             //PlayOOG("D:\\TEMP\\AwACAgEAAxkBAAI7OGGhP0AhP-aBlubv3Vbq4OahTbkAAy4CAAJ59AlFMssC4x5Yy3wiBA.ogg");
@@ -4140,9 +4239,173 @@ namespace AITool
         }
 
         //display camera settings for selected camera
+        //---------------- Cameras tab: unsaved changes ----------------
+        //Save only saves the camera that's shown, and picking another camera used to throw away unsaved changes
+        //without a word. Now: when a camera is shown its boxes are noted; any change makes Save say "Save *" and
+        //turns on "Undo changes"; and picking another camera, leaving the tab or closing AITool asks whether to save.
+        private string CameraSnapshot = null;
+        private string ShownCameraName = null;
+        private bool CameraEditsLoading = false;
+        private bool CameraSelectionBusy = false;
+        private bool CameraEditTrackingStarted = false;
+        private System.Windows.Forms.Button btnCameraUndo = null;
+
+        private List<System.Windows.Forms.Control> CameraEditControls()
+        {
+            List<System.Windows.Forms.Control> ret = new List<System.Windows.Forms.Control>();
+            void Walk(System.Windows.Forms.Control parent)
+            {
+                foreach (System.Windows.Forms.Control c in parent.Controls)
+                {
+                    if ((c is System.Windows.Forms.TextBox tb && !tb.ReadOnly) || c is System.Windows.Forms.ComboBox || c is System.Windows.Forms.CheckBox ||
+                        c is System.Windows.Forms.NumericUpDown || c is System.Windows.Forms.RadioButton)
+                        ret.Add(c);
+                    if (c.HasChildren)
+                        Walk(c);
+                }
+            }
+            if (this.tableLayoutPanel7 != null)
+                Walk(this.tableLayoutPanel7);
+            return ret;
+        }
+
+        private string CameraSignature()
+        {
+            System.Text.StringBuilder sb = new System.Text.StringBuilder();
+            foreach (System.Windows.Forms.Control c in this.CameraEditControls())
+            {
+                string v = c is System.Windows.Forms.CheckBox cb ? cb.Checked.ToString()
+                         : c is System.Windows.Forms.RadioButton rb ? rb.Checked.ToString()
+                         : c is System.Windows.Forms.NumericUpDown nud ? nud.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                         : c.Text;
+                sb.Append(c.Name).Append('=').Append(v).Append('\u0001');
+            }
+            return sb.ToString();
+        }
+
+        private bool CameraIsDirty => !this.CameraEditsLoading && this.CameraSnapshot != null && this.ShownCameraName != null && this.CameraSignature() != this.CameraSnapshot;
+
+        private void UpdateCameraSaveButton()
+        {
+            try
+            {
+                bool dirty = this.CameraIsDirty;
+                string t = dirty ? "Save *" : "Save";
+                if (this.btnCameraSave.Text != t)
+                    this.btnCameraSave.Text = t;
+                if (this.btnCameraUndo != null && this.btnCameraUndo.Enabled != dirty)
+                    this.btnCameraUndo.Enabled = dirty;
+            }
+            catch { }
+        }
+
+        //Called (posted) after DisplayCameraSettings has filled the boxes: note them as the saved state
+        private void AfterDisplayCamera()
+        {
+            try
+            {
+                this.CameraEditsLoading = false;
+                this.ShownCameraName = this.FOLV_Cameras.SelectedObjects != null && this.FOLV_Cameras.SelectedObjects.Count > 0 ? ((Camera)this.FOLV_Cameras.SelectedObjects[0]).Name : null;
+                this.CameraSnapshot = this.ShownCameraName != null ? this.CameraSignature() : null;
+                this.UpdateCameraSaveButton();
+            }
+            catch { }
+        }
+
+        private void StartCameraEditTracking()
+        {
+            if (this.CameraEditTrackingStarted || this.InvokeRequired)
+                return;   //once, on the window's thread
+            this.CameraEditTrackingStarted = true;
+            try
+            {
+                foreach (System.Windows.Forms.Control c in this.CameraEditControls())
+                {
+                    if (c is System.Windows.Forms.CheckBox cb) cb.CheckedChanged += (o, a) => this.UpdateCameraSaveButton();
+                    else if (c is System.Windows.Forms.RadioButton rb) rb.CheckedChanged += (o, a) => this.UpdateCameraSaveButton();
+                    else if (c is System.Windows.Forms.NumericUpDown nud) nud.ValueChanged += (o, a) => this.UpdateCameraSaveButton();
+                    else c.TextChanged += (o, a) => this.UpdateCameraSaveButton();
+                    if (c is System.Windows.Forms.ComboBox cmb) cmb.SelectedIndexChanged += (o, a) => this.UpdateCameraSaveButton();
+                }
+
+                //"Undo changes" next to Save: Add | Delete | Save To | Pause | Undo changes | Save
+                this.btnCameraUndo = new System.Windows.Forms.Button { Text = "Undo changes", Size = this.btnCameraSave.Size, AutoSize = true, Anchor = this.btnCameraSave.Anchor, Enabled = false, UseVisualStyleBackColor = true };
+                this.btnCameraUndo.Click += (o, a) => this.DisplayCameraSettings();
+                this.toolTip1.SetToolTip(this.btnCameraUndo, "Put this camera's boxes back to its saved settings");
+                TableLayoutPanel row = this.tableLayoutPanel11;
+                row.SuspendLayout();
+                row.Controls.Remove(this.btnCameraSave);
+                row.ColumnStyles.Clear();
+                row.ColumnCount = 6;
+                for (int i = 0; i < 6; i++)
+                    row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F / 6));
+                row.Controls.Add(this.btnCameraUndo, 4, 0);
+                row.Controls.Add(this.btnCameraSave, 5, 0);
+                row.ResumeLayout(true);
+
+                //leaving the Cameras tab with unsaved changes
+                this.tabControl1.Deselecting += (o, a) =>
+                {
+                    if (a.TabPage == this.tabCameras && !this.ConfirmCameraChanges(true))
+                        a.Cancel = true;
+                };
+            }
+            catch (Exception ex)
+            {
+                Log($"Debug: Camera edit tracking: {ex.Msg()}");
+            }
+        }
+
+        //Unsaved changes on the camera that's shown: ask whether to save them. Returns false if the user chose Cancel.
+        private bool ConfirmCameraChanges(bool allowCancel)
+        {
+            try
+            {
+                if (!this.CameraIsDirty)
+                    return true;
+                DialogResult r = MessageBox.Show(this, $"You changed camera '{this.ShownCameraName}' but didn't save it.\r\n\r\nSave the changes?",
+                    "Unsaved camera changes", allowCancel ? MessageBoxButtons.YesNoCancel : MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                if (r == DialogResult.Cancel)
+                    return false;
+                if (r == DialogResult.Yes)
+                {
+                    this.CameraSave(false);
+                    this.BeginInvoke(new System.Windows.Forms.MethodInvoker(this.AfterDisplayCamera));
+                }
+                else
+                {
+                    Log($"Debug: Unsaved changes to camera '{this.ShownCameraName}' were discarded.");
+                    this.CameraSnapshot = null;   //nothing to keep
+                    this.UpdateCameraSaveButton();
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Log($"Debug: Checking unsaved camera changes: {ex.Msg()}");
+                return true;
+            }
+        }
+
+        private void SelectCameraQuietly(string name)
+        {
+            Camera c = AppSettings.Settings.CameraList.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (c == null)
+                return;
+            this.CameraSelectionBusy = true;
+            try { this.FOLV_Cameras.SelectedObject = c; }
+            finally { this.CameraSelectionBusy = false; }
+        }
+
         private void DisplayCameraSettings()
         {
             using var Trace = new Trace();  //This c# 8.0 using feature will auto dispose when the function is done.
+
+            //the boxes are about to be filled: note them as saved once that's done (and start watching them)
+            this.StartCameraEditTracking();
+            this.CameraEditsLoading = true;
+            if (this.IsHandleCreated)
+                this.BeginInvoke(new System.Windows.Forms.MethodInvoker(this.AfterDisplayCamera));
 
             try
             {
@@ -4361,6 +4624,7 @@ namespace AITool
         {
 
             this.CameraSave(false);
+            this.BeginInvoke(new System.Windows.Forms.MethodInvoker(this.AfterDisplayCamera));   //saved: no unsaved changes now
         }
 
         private void CameraSave(bool SaveTo)
@@ -4803,18 +5067,25 @@ namespace AITool
         //input path select dialog button
         private void btn_input_path_Click(object sender, EventArgs e)
         {
-            using (CommonOpenFileDialog dialog = new CommonOpenFileDialog())
-            {
-                if (!string.IsNullOrEmpty(this.cmbInput.Text))
-                {
-                    dialog.InitialDirectory = this.cmbInput.Text;
+            string picked = PickFolder("Select the input folder (where Blue Iris saves the pictures)", this.cmbInput.Text);
+            if (picked != null)
+                this.cmbInput.Text = picked;
+        }
 
-                }
-                dialog.IsFolderPicker = true;
-                if (dialog.ShowDialog() == CommonFileDialogResult.Ok)
+        //Folder picker. Windows Forms' own one (the same modern Windows "Select folder" window): the one used before
+        //(WindowsAPICodePack) needs WPF (PresentationFramework), which the self-contained installer doesn't include,
+        //so Select... failed with "Could not load file or assembly 'PresentationFramework'".
+        private string PickFolder(string title, string start)
+        {
+            using (FolderBrowserDialog dialog = new FolderBrowserDialog { Description = title, UseDescriptionForTitle = true, ShowNewFolderButton = true })
+            {
+                try
                 {
-                    this.cmbInput.Text = dialog.FileName;
+                    if (!string.IsNullOrWhiteSpace(start) && System.IO.Directory.Exists(start.Trim()))
+                        dialog.SelectedPath = start.Trim();
                 }
+                catch { }
+                return dialog.ShowDialog(this) == DialogResult.OK && !string.IsNullOrEmpty(dialog.SelectedPath) ? dialog.SelectedPath : null;
             }
         }
 
@@ -4834,6 +5105,13 @@ namespace AITool
             using var Trace = new Trace();  //This c# 8.0 using feature will auto dispose when the function is done.
 
             Log($"------Closing------- CloseReason: {e.CloseReason}");
+
+            //unsaved changes on the Cameras tab (when closing for an update or import, only Yes / No: no Cancel)
+            if (!ResetSettings && e.CloseReason != CloseReason.WindowsShutDown && !this.ConfirmCameraChanges(!CloseImmediately && !Restart))
+            {
+                e.Cancel = true;
+                return;
+            }
 
 
             try
@@ -5362,19 +5640,9 @@ namespace AITool
 
         private void button2_Click(object sender, EventArgs e)
         {
-            using (CommonOpenFileDialog dialog = new CommonOpenFileDialog())
-            {
-                if (!string.IsNullOrEmpty(this.cmbcaminput.Text))
-                {
-                    dialog.InitialDirectory = this.cmbcaminput.Text;
-
-                }
-                dialog.IsFolderPicker = true;
-                if (dialog.ShowDialog() == CommonFileDialogResult.Ok)
-                {
-                    this.cmbcaminput.Text = dialog.FileName;
-                }
-            }
+            string picked = PickFolder("Select this camera's input folder", this.cmbcaminput.Text);
+            if (picked != null)
+                this.cmbcaminput.Text = picked;
         }
 
 
@@ -7380,6 +7648,23 @@ namespace AITool
 
         private void FOLV_Cameras_SelectionChanged(object sender, EventArgs e)
         {
+            if (this.CameraSelectionBusy)
+                return;
+            string newName = FOLV_Cameras.SelectedObjects.Count > 0 ? ((Camera)FOLV_Cameras.SelectedObjects[0]).Name : null;
+
+            //unsaved changes on the camera that was shown: ask before showing another
+            if (this.ShownCameraName != null && this.CameraIsDirty)
+            {
+                if (string.Equals(newName, this.ShownCameraName, StringComparison.OrdinalIgnoreCase))
+                    return;   //(back on the same camera, e.g. after Cancel: keep the changes)
+                string oldName = this.ShownCameraName;
+                this.SelectCameraQuietly(oldName);   //so Save (or Cancel) works on that camera
+                if (!this.ConfirmCameraChanges(true))
+                    return;   //Cancel: stay on it, changes kept
+                if (newName != null)
+                    this.SelectCameraQuietly(newName);
+            }
+
             if (FOLV_Cameras.SelectedObjects.Count > 0)
                 Global.SaveRegSetting("LastSelectedCamera", ((Camera)FOLV_Cameras.SelectedObjects[0]).Name);
 
