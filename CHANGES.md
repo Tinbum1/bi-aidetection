@@ -4,12 +4,7 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 
 ## Latest changes
 
-- **Backup folder (patch 38):** Other settings > Backup folder chooses where the weekly settings backups go (remembered), with "Back up now", "Open" and "Default" (_Settings\Backups). If the chosen folder can't be used, the default is used and the Log says so.
-- **Update straight away (patch 41):** when the automatic check finds a newer release, "Yes" now downloads it and installs it straight away (AITool closes and the installer runs), instead of opening Check for updates. If the download fails, Check for updates opens so you can try again.
-- **Select... buttons fixed (patch 35):** choosing the input folder (Settings tab and Cameras tab) failed with "Could not load file or assembly 'PresentationFramework'" in the installed releases. They now use Windows' standard "Select folder" window.
-- **Clearer "Path does not exist" (patch 35):** the Log message for a missing picture folder now says where it's set: the Settings tab's Default Input Path and/or which cameras' input folder.
-- **No more lost camera changes (patch 3):** on the Cameras tab, Save says "Save *" when there are unsaved changes, a new "Undo changes" button puts the saved settings back, and picking another camera, leaving the tab or closing AITool asks whether to save them (before, they were thrown away without a word).
-- **Arrow keys on the camera list (patch 3):** Up, Down, Home, End, Page Up and Page Down now move to the next camera (before, the arrow keys could leave it on the same camera).
+- **Clearer update question (patch 41):** when the automatic check finds a newer release, the question now reads "Yes: Download and install", "No: Remind me at the next check" and "Cancel: Skip this version", with a blank line between each.
 
 ## All changes
 

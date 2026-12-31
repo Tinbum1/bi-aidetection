@@ -1019,7 +1019,7 @@ namespace AITool
                         this.notifyIcon.ShowBalloonTip(20000, "AITool update", this.UpdateAvailableText + " Click here to see it.", ToolTipIcon.Info);
                     return;
                 }
-                DialogResult r = MessageBox.Show(this, this.UpdateAvailableText + "\r\n\r\nYes: download and install it now (AITool closes while the installer runs; your settings, cameras and history are kept)\r\nNo: remind me at the next check\r\nCancel: skip this version", "AITool update", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Information);
+                DialogResult r = MessageBox.Show(this, this.UpdateAvailableText + "\r\n\r\nYes: Download and install\r\n(AITool closes while the installer runs; your settings, cameras and history are kept)\r\n\r\nNo: Remind me at the next check\r\n\r\nCancel: Skip this version", "AITool update", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Information);
                 if (r == DialogResult.Yes)
                     await this.DownloadAndInstallUpdateAsync(release, latest);
                 else if (r == DialogResult.Cancel)
