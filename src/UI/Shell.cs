@@ -3134,6 +3134,15 @@ namespace AITool
 
 
 
+        //Status bar text is only set when it changes: each change makes the status bar lay itself out and redraw
+        private DateTime LastStatsUpdate = DateTime.MinValue;
+
+        private static void SetStatusText(System.Windows.Forms.ToolStripItem item, string text)
+        {
+            if (item != null && item.Text != text)
+                item.Text = text;
+        }
+
         private void UpdateStats(string Message = "")
         {
             try
@@ -3143,6 +3152,11 @@ namespace AITool
 
                 if (!this.Visible || (this.WindowState == FormWindowState.Minimized) || this.IsStatsUpdating || IsClosing)
                     return;  //save a tree
+
+                //at most once a second (it's called several times for every picture); a message is always shown
+                if (string.IsNullOrEmpty(Message) && (DateTime.UtcNow - this.LastStatsUpdate).TotalMilliseconds < 1000)
+                    return;
+                this.LastStatsUpdate = DateTime.UtcNow;
 
                 this.IsStatsUpdating = true;
 
@@ -3176,26 +3190,26 @@ namespace AITool
                     if (HistoryDB != null && HistoryDB.AddedCount > 0)
                         hpm = HistoryDB.AddedCount / (DateTime.Now - HistoryDB.InitializeTime).TotalMinutes;
 
-                    this.toolStripStatusLabelHistoryItems.Text = $"{items} history items ({hpm.ToString("###0")}/MIN) | {removed} removed |";
+                    SetStatusText(this.toolStripStatusLabelHistoryItems, $"{items} history items ({hpm.ToString("###0")}/MIN) | {removed} removed |");
                     int TriggerActionQueueCount = 0;
                     if (TriggerActionQueue != null)
                         TriggerActionQueueCount = TriggerActionQueue.Count;
 
-                    this.toolStripStatusLabel1.Text = $"| {alerts} Alerts | {irrelevantalerts} Irrelevant | {falsealerts} False | {skipped} Skipped ({newskipped} new) | {qcalc.Count} ImgProcessed ({qcalc.ItemsPerMinute().ToString("###0")}/MIN) | {ImageProcessQueue.Count} ImgQueued (Max={scalc.Max},Avg={Math.Round(scalc.Avg, 0)}) | {TriggerActionQueueCount} ActQueued (Min={TriggerActionQueue.ActionTimeCalc.Min.Round(0)}ms/Max={TriggerActionQueue.ActionTimeCalc.Max.Round(0)}ms)";
+                    SetStatusText(this.toolStripStatusLabel1, $"| {alerts} Alerts | {irrelevantalerts} Irrelevant | {falsealerts} False | {skipped} Skipped ({newskipped} new) | {qcalc.Count} ImgProcessed ({qcalc.ItemsPerMinute().ToString("###0")}/MIN) | {ImageProcessQueue.Count} ImgQueued (Max={scalc.Max},Avg={Math.Round(scalc.Avg, 0)}) | {TriggerActionQueueCount} ActQueued (Min={TriggerActionQueue.ActionTimeCalc.Min.Round(0)}ms/Max={TriggerActionQueue.ActionTimeCalc.Max.Round(0)}ms)");
 
-                    this.toolStripStatusErrors.Text = $"{LogMan.ErrorCount} Errors";
+                    SetStatusText(this.toolStripStatusErrors, $"{LogMan.ErrorCount} Errors");
 
                     if (!string.IsNullOrEmpty(Message))
                     {
-                        this.toolStripStatusLabelInfo.Text = Message;
+                        SetStatusText(this.toolStripStatusLabelInfo, Message);
                     }
                     else if (ImageProcessQueue.Count > 0 && this.toolStripProgressBar1.Value == 0)
                     {
-                        this.toolStripStatusLabelInfo.Text = "Working...";
+                        SetStatusText(this.toolStripStatusLabelInfo, "Working...");
                     }
                     else if (this.toolStripProgressBar1.Value == 0)
                     {
-                        this.toolStripStatusLabelInfo.Text = "Idle.";
+                        SetStatusText(this.toolStripStatusLabelInfo, "Idle.");
                     }
 
                     //if (toolStripProgressBar1.Style == ProgressBarStyle.Marquee && toolStripStatusLabelInfo.Text == "Idle.")
@@ -3254,8 +3268,35 @@ namespace AITool
         private System.Windows.Forms.Timer UIContextGuard = null;
         private int UIContextLostCount = 0;
 
+        //The Cameras tab's stats line and the Overview tab's "Processing... / Idle" line change with every picture.
+        //They sized themselves to their text, so every change made Windows lay out the whole tab again, which made
+        //AITool pause for about half a second every picture on the Cameras tab. They keep a fixed size now (the
+        //full width of their place), and long text ends in "...".
+        private void FixChangingLabels()
+        {
+            try
+            {
+                foreach (System.Windows.Forms.Label l in new System.Windows.Forms.Label[] { this.lbl_camstats, this.label2 })
+                {
+                    if (l == null || !l.AutoSize)
+                        continue;
+                    int h = Math.Max(l.PreferredHeight, l.Height);
+                    l.AutoSize = false;
+                    l.AutoEllipsis = true;
+                    l.Anchor = System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right;
+                    l.Height = h;
+                }
+            }
+            catch (Exception ex)
+            {
+                Log($"Debug: Fixing label sizes: {ex.Msg()}");
+            }
+        }
+
         private void StartUIContextGuard()
         {
+            this.UIThreadId = Environment.CurrentManagedThreadId;   //for HistoryCameraFilter
+            this.FixChangingLabels();
             this.EnsureUIContext("start");
             this.UIContextGuard = new System.Windows.Forms.Timer { Interval = 500 };
             this.UIContextGuard.Tick += (o, a) => this.EnsureUIContext("check");
@@ -3699,6 +3740,25 @@ namespace AITool
         }
 
         //check if a filter applies on given string of history list entry 
+        //The camera list's text, remembered for a quarter of a second. Reading a ComboBox's Text asks Windows each time,
+        //and the History list runs checkListFilters for EVERY row whenever it adds rows or a filter changes: with
+        //thousands of rows that took seconds and made AITool pause every few seconds.
+        private string CameraFilterText = "All Cameras";
+        private DateTime CameraFilterRead = DateTime.MinValue;
+        private int UIThreadId = -1;
+
+        private string HistoryCameraFilter()
+        {
+            if (this.UIThreadId == -1)
+                return (this.comboBox_filter_camera.Text ?? "").Trim();   //(before the window has fully started: read it each time, as before)
+            if (Environment.CurrentManagedThreadId == this.UIThreadId && (DateTime.UtcNow - this.CameraFilterRead).TotalMilliseconds > 250)
+            {
+                this.CameraFilterText = (this.comboBox_filter_camera.Text ?? "").Trim();
+                this.CameraFilterRead = DateTime.UtcNow;
+            }
+            return this.CameraFilterText;
+        }
+
         private bool checkListFilters(History hist)   //string cameraname, string success, string objects_and_confidence
         {
 
@@ -3739,7 +3799,8 @@ namespace AITool
             if (ret && !this.DayTimeFilterMatches(hist.Date))
                 ret = false;
 
-            bool CameraValid = ((string.Equals(this.comboBox_filter_camera.Text.Trim(), "All Cameras", StringComparison.OrdinalIgnoreCase)) || string.Equals(hist.Camera.Trim(), this.comboBox_filter_camera.Text.Trim(), StringComparison.OrdinalIgnoreCase));
+            string camf = this.HistoryCameraFilter();
+            bool CameraValid = string.Equals(camf, "All Cameras", StringComparison.OrdinalIgnoreCase) || string.Equals(hist.Camera.Trim(), camf, StringComparison.OrdinalIgnoreCase);
 
             if (!CameraValid)
                 ret = false;
@@ -3758,7 +3819,7 @@ namespace AITool
 
             string filename = Path.GetFileName(image_path);
 
-            Global_GUI.InvokeIFRequired(this.label2, () => { this.label2.Text = $"Processing {filename}..."; });
+            Global_GUI.InvokeIFRequired(this.label2, () => { string t = $"Processing {filename}..."; if (this.label2.Text != t) this.label2.Text = t; });
 
             this.UpdateStats();
 
@@ -3771,7 +3832,7 @@ namespace AITool
 
 
             //output Running on Overview Tab
-            Global_GUI.InvokeIFRequired(this.label2, () => { this.label2.Text = $"Idle"; });
+            Global_GUI.InvokeIFRequired(this.label2, () => { if (this.label2.Text != "Idle") this.label2.Text = "Idle"; });
 
             //only update charts if stats tab is open
 
@@ -3797,7 +3858,8 @@ namespace AITool
                     {
                         stats += $" | Mask History Count: {cam.maskManager.LastPositionsHistory.Count} | Current Dynamic Masks: {cam.maskManager.MaskedPositions.Count}";
                     }
-                    this.lbl_camstats.Text = stats;
+                    if (this.lbl_camstats.Text != stats)
+                        this.lbl_camstats.Text = stats;
                 }
 
             });
@@ -5907,6 +5969,7 @@ namespace AITool
 
         private async void comboBox_filter_camera_SelectionChangeCommitted(object sender, EventArgs e)
         {
+            this.CameraFilterRead = DateTime.MinValue;   //read the newly picked camera the next time the list is filtered
             await this.LoadHistoryAsync(true, AppSettings.Settings.HistoryFollow).ConfigureAwait(false);
         }
 

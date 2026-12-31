@@ -4,7 +4,7 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 
 ## Latest changes
 
-- **Phone page (patch 43):** look through History (with filters, pictures with their boxes, and marking objects as wrong or masking them), pause or resume cameras, and change settings, from a phone or any browser on your home network. Switch it on in Settings tab > Other settings > Phone page, and add users there (Full, or View only). See Patch 43 below for details.
+- **No more pauses (patch 39):** AITool paused for a second or more every few seconds on the History tab (it asked Windows for the camera list's text once for every History row; now it reads it once), and about half a second for every picture on the Cameras tab (the camera stats line made Windows lay out the whole tab again each time; now it keeps a fixed size, and labels and the status bar are only changed when their text changes).
 
 ## All changes
 
@@ -493,7 +493,17 @@ list and Save make their changes on the window's own thread.
 Also: AITool warned about a second copy only if it was started from
 the same folder. Now it warns about any other AITool that's running,
 wherever it was started from (e.g. an old copy elsewhere).
-
+Also: AITool paused for a second or more every few seconds. Each time
+rows were added to the History list (or a filter changed), it checked
+every row against the filters, and for every row asked Windows for
+the camera list's text ("All Cameras"), which is slow. Now it reads
+it once and remembers it.
+And on the Cameras tab it paused about half a second for every
+picture: the camera stats line ("Alerts: ...") sized itself to its
+text, so each change made Windows lay out the whole tab again. It
+keeps a fixed size now, and like the Overview tab's "Processing..."
+line and the status bar, it's only changed when its text changes
+(the status bar at most once a second).
 
 ### Patch 40: Size learning
 
