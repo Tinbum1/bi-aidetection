@@ -249,6 +249,50 @@ namespace AITool
         }
 
         //For the automatic check: the newest published release and its version (one lookup on GitHub)
+        //The "What's new" part of a release's text (the release page), as plain text for a message box:
+        //  "## What's new" up to the next heading or the "Every change so far" line, with the Markdown
+        //  (**bold**, [links](...), "- " bullets) turned into plain text. Long lists are cut short.
+        public static string WhatsNew(Octokit.Release release, int maxChars = 1200)
+        {
+            try
+            {
+                string body = (release?.Body ?? "").Replace("\r\n", "\n");
+                System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(body,
+                    @"(?ms)^##\s*What's new[^\n]*\n(.*?)(?=^#|^Every change so far|\z)");
+                if (!m.Success)
+                    return "";
+                List<string> lines = new List<string>();
+                foreach (string raw in m.Groups[1].Value.Split('\n'))
+                {
+                    string line = raw.TrimEnd();
+                    if (line.Trim().Length == 0)
+                        continue;
+                    line = System.Text.RegularExpressions.Regex.Replace(line, @"\[([^\]]*)\]\([^)]*\)", "$1");   //[text](link) -> text
+                    line = line.Replace("**", "").Replace("`", "");
+                    line = System.Text.RegularExpressions.Regex.Replace(line, @"^\s*[-*]\s+", "\u2022 ");          //bullets
+                    lines.Add(line.Trim());
+                }
+                string ret = "";
+                int shown = 0;
+                foreach (string line in lines)
+                {
+                    if (ret.Length > 0 && ret.Length + line.Length > maxChars)
+                    {
+                        ret += $"\r\n\r\n(and {lines.Count - shown} more: see the release page)";
+                        break;
+                    }
+                    ret += (ret.Length > 0 ? "\r\n\r\n" : "") + line;
+                    shown++;
+                }
+                return ret;
+            }
+            catch (Exception ex)
+            {
+                AITOOL.Log($"Debug: Update check: couldn't read the release's changes: {ex.Msg()}");
+                return "";
+            }
+        }
+
         public static async Task<(Release release, System.Version version)> GetLatestReleaseAsync()
         {
             GitHubClient gh = new GitHubClient(new ProductHeaderValue("AITOOL-PATCHED"));

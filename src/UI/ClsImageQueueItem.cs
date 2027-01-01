@@ -185,6 +185,10 @@ namespace AITool
                 if (!string.IsNullOrEmpty(this.image_path) && File.Exists(this.image_path))
                 {
                     Stopwatch sw = Stopwatch.StartNew();
+                    //'sw' is restarted for each attempt's timings, so the overall time limit needs its own stopwatch
+                    //(before, a corrupt picture was retried for ever: on the window's thread that froze AITool)
+                    Stopwatch total = Stopwatch.StartNew();
+                    int corruptTries = 0;
                     do
                     {
                         int MaxWaitMS = 0;
@@ -256,7 +260,8 @@ namespace AITool
                             catch (Exception ex)
                             {
                                 this._valid = false;
-                                LastError = $"Error: Image is corrupt. LockMS={this.FileLockMS}ms (max={MaxWaitMS}ms), retries={this.FileLockErrRetryCnt}: {Path.GetFileName(this.image_path)} - {ex.Msg()}";
+                                corruptTries++;
+                                LastError = $"Error: Image is corrupt. LockMS={this.FileLockMS}ms (max={MaxWaitMS}ms), retries={this.FileLockErrRetryCnt}, tries={corruptTries}: {Path.GetFileName(this.image_path)} - {ex.Msg()}";
                             }
                             finally
                             {
@@ -281,7 +286,16 @@ namespace AITool
                         if (this._Temp) //only one loop
                             break;
 
-                    } while ((!result.Success || !this._valid) && sw.ElapsedMilliseconds < 30000);
+                        //A picture that opens but can't be read may still be being written, so try it a few
+                        //more times with a short pause, then give up instead of trying again for ever.
+                        if (result.Success && !this._valid)
+                        {
+                            if (corruptTries >= 4)   //(the reason is logged once, below)
+                                break;
+                            Thread.Sleep(250);
+                        }
+
+                    } while ((!result.Success || !this._valid) && total.ElapsedMilliseconds < 30000);
 
                 }
                 else

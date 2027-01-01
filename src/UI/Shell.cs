@@ -1019,7 +1019,11 @@ namespace AITool
                         this.notifyIcon.ShowBalloonTip(20000, "AITool update", this.UpdateAvailableText + " Click here to see it.", ToolTipIcon.Info);
                     return;
                 }
-                DialogResult r = MessageBox.Show(this, this.UpdateAvailableText + "\r\n\r\nYes: Download and install\r\n(AITool closes while the installer runs; your settings, cameras and history are kept)\r\n\r\nNo: Remind me at the next check\r\n\r\nCancel: Skip this version", "AITool update", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Information);
+                //list what's new in it (the "What's new" part of the release page), if the release has one
+                string whatsNew = Frm_UpdateCheck.WhatsNew(release);
+                if (!string.IsNullOrEmpty(whatsNew))
+                    whatsNew = "\r\n\r\nWhat's new:\r\n\r\n" + whatsNew;
+                DialogResult r = MessageBox.Show(this, this.UpdateAvailableText + whatsNew + "\r\n\r\nYes: Download and install\r\n(AITool closes while the installer runs; your settings, cameras and history are kept)\r\n\r\nNo: Remind me at the next check\r\n\r\nCancel: Skip this version", "AITool update", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Information);
                 if (r == DialogResult.Yes)
                     await this.DownloadAndInstallUpdateAsync(release, latest);
                 else if (r == DialogResult.Cancel)

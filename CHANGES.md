@@ -5,6 +5,8 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 ## Latest changes
 
 - **Clearer update question (patch 41):** when the automatic check finds a newer release, the question now reads "Yes: Download and install", "No: Remind me at the next check" and "Cancel: Skip this version", with a blank line between each.
+- **No more lock-ups on damaged pictures (patch 39):** a picture that couldn't be read was retried for ever, freezing AITool if you clicked it in History, or stopping new pictures being handled. Now it's tried a few times, then skipped with an "Image is corrupt" line in the Log.
+- **Update message lists what's new (patch 41):** when the automatic check finds a newer release, the message now shows that release's "What's new" list above the Yes / No / Cancel choices.
 
 ## All changes
 
@@ -537,6 +539,15 @@ Success, Person, Detections and Size for History. Otherwise the
 columns you chose (right-click the list's header; up to 20) are
 kept.
 
+A damaged picture could also lock AITool up. When a picture opened
+but couldn't be read, AITool tried it again and again, for ever:
+the time limit meant to stop it was reset on every try. Clicking
+such a picture in History froze the whole window; in the normal
+queue, that worker stopped handling new pictures. Now a picture
+that can't be read is tried 4 more times, a quarter of a second
+apart (in case Blue Iris is still writing it), then skipped with
+an "Image is corrupt" line in the Log.
+
 ### Patch 40: Size learning
 
 A camera can learn its objects' Min % / Max % sizes by itself.
@@ -585,6 +596,9 @@ installed.
 If AITool is still the older version (for example the installer was
 cancelled), it says so and opens your Downloads folder with the
 installer selected.
+The message also lists what's new in that release (the "What's new"
+part of its release page, as plain text; a long list is cut short
+with "and N more: see the release page").
 
 ### Patch 42: History fills the window
 
