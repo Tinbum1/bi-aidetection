@@ -1,4 +1,4 @@
-﻿# AITool, with fixes and updates
+# AITool, with fixes and updates
 
 This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (AITool) with fixes and updates. Downloads are on the [Releases](../../releases) page: the installer (with .NET included) or a zip.
 
@@ -6,6 +6,7 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 
 - **No more lock-ups on damaged pictures (patch 39):** a picture that couldn't be read was retried for ever, freezing AITool if you clicked it in History, or stopping new pictures being handled. Now it's tried a few times, then skipped with an "Image is corrupt" line in the Log.
 - **Update message lists what's new (patch 41):** when the automatic check finds a newer release, the message now shows that release's "What's new" list above the Yes / No / Cancel choices.
+- **Erase part of a mask (patch 32):** in the mask editor, tick "Erase" (or drag with the right mouse button) and the brush or rectangle removes the mask where you draw, instead of adding it. No more clearing the whole mask to fix one bit.
 
 ## All changes
 
@@ -352,6 +353,11 @@ An object's own mask applies even if that object ignores the normal
 mask. Object masks are saved next to the normal mask, e.g.
 Gate_1920x1080.obj-car.bmp. (History's picture only shows the
 normal mask.)
+The mask editor can also take mask away, a bit at a time: tick
+"Erase" (next to Brush and Rectangle), or just drag with the RIGHT
+mouse button. The brush then rubs out where it goes (shown in red
+while you drag), and a rectangle clears the box you draw (red
+outline). Clear still empties the whole mask.
 
 
 ### Patch 33: Type filters

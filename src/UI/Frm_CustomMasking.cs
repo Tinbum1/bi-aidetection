@@ -21,6 +21,10 @@ namespace AITool
         private ImageResItem _imageRes = null;
         //brush drawing
         private PointHistory _currentPoints = new PointHistory(); //Contains all points since the mouse down event fired. Draw all points at once in Paint method. Prevents tearing and performance issues
+        //Erase: the brush or rectangle takes the mask away instead of adding it (the Erase tick box,
+        //or drag with the RIGHT mouse button)
+        private CheckBox cbErase;
+        private bool _erasing = false;
         private List<PointHistory> _allPointLists = new List<PointHistory>();  //History of all points. Reserved for future undo feature
 
         //rectangle drawing
@@ -166,6 +170,8 @@ namespace AITool
         private void Frm_CustomMasking_Load(object sender, EventArgs e)
         {
             Global_GUI.RestoreWindowState(this);
+
+            this.SetupEraseOption();
 
             UpdateRes();
 
@@ -424,6 +430,53 @@ namespace AITool
             else return new Rectangle();
         }
 
+        private void SetupEraseOption()
+        {
+            try
+            {
+                this.cbErase = new CheckBox
+                {
+                    Text = "Erase",
+                    AutoSize = true,
+                    Anchor = AnchorStyles.Left,
+                    Margin = new Padding(20, 6, 6, 6),
+                    Name = "cbErase"
+                };
+                this.rbBrush.Margin = new Padding(25, 6, 6, 6);   //(was 55: makes room for Erase on the same line)
+                this.flowLayoutPanel1.Controls.Add(this.cbErase);
+                this.toolTip1.SetToolTip(this.cbErase, "Ticked: the brush or rectangle removes the mask instead of adding it.\r\nYou can also drag with the RIGHT mouse button to remove, without ticking this.");
+            }
+            catch (Exception ex)
+            {
+                Log("Error: " + ex.Msg());
+            }
+        }
+
+        //Removes the mask wherever 'draw' paints (it draws with see-through colour straight onto the mask layer)
+        private void EraseFromMask(Action<Graphics> draw)
+        {
+            if (this._transparentLayer == null)
+                return;
+            try
+            {
+                Bitmap nb = new Bitmap(this._transparentLayer.Width, this._transparentLayer.Height, PixelFormat.Format32bppPArgb);
+                using (Graphics g = Graphics.FromImage(nb))
+                {
+                    g.DrawImage(this._transparentLayer, new Rectangle(0, 0, nb.Width, nb.Height));
+                    g.CompositingMode = CompositingMode.SourceCopy;
+                    g.SmoothingMode = SmoothingMode.None;
+                    draw(g);
+                }
+                this._transparentLayer = nb;
+                this.pbMaskImage.Image = this.MergeBitmaps(this._cameraLayer, this.AdjustImageOpacity(this._transparentLayer, DEFAULT_OPACITY));
+                this._dirty = true;
+            }
+            catch (Exception ex)
+            {
+                Log("Error: " + ex.Msg());
+            }
+        }
+
         private void drawRectangle(Graphics e)
         {
             Color color = Color.FromArgb(255, 255, 255, 70);
@@ -431,7 +484,11 @@ namespace AITool
 
             if (this._drawing)
             {
-                e.DrawRectangle(Pens.Yellow, this.getRectangle());
+                e.DrawRectangle(this._erasing ? Pens.Red : Pens.Yellow, this.getRectangle());
+            }
+            else if (this._erasing)
+            {
+                //erasing: nothing to add (the mask is taken away when the mouse button is let go)
             }
             else if (this._startRectanglePoint.IsEmpty == false)
             {
@@ -444,7 +501,8 @@ namespace AITool
 
         private void drawBrush(Graphics e)
         {
-            Color color = Color.FromArgb(255, 255, 255, 70);
+            //erasing shows the stroke in see-through red, and only on screen: it's taken off the mask when the button is let go
+            Color color = this._erasing ? Color.FromArgb(120, 255, 0, 0) : Color.FromArgb(255, 255, 255, 70);
             //first draw the image for the picturebox. Used as a readonly background layer
             using (Pen pen = new Pen(color, this.BrushSize))
             {
@@ -462,6 +520,7 @@ namespace AITool
                         g.DrawLines(pen, this._currentPoints.GetPoints().ToArray());
                     }
 
+                    if (!this._erasing)
                     using (Graphics g = Graphics.FromImage(this._inProgessLayer))
                     {
                         //second draw the mask on a transparent layer. Used as a mask overlay on background defined above.
@@ -495,6 +554,10 @@ namespace AITool
 
         private void pbMaskImage_MouseDown(object sender, MouseEventArgs e)
         {
+            if (e.Button != MouseButtons.Left && e.Button != MouseButtons.Right)
+                return;
+            this._erasing = e.Button == MouseButtons.Right || (this.cbErase != null && this.cbErase.Checked);
+
             if (this.rbBrush.Checked)
             {
                 this._currentPoints = new PointHistory(this.AdjustZoomMousePosition(e.Location), this.BrushSize);
@@ -508,7 +571,7 @@ namespace AITool
 
         private void pbMaskImage_MouseMove(object sender, MouseEventArgs e)
         {
-            if (e.Button == MouseButtons.Left)
+            if (e.Button == MouseButtons.Left || e.Button == MouseButtons.Right)
             {
                 this._currentPoints.AddPoint(this.AdjustZoomMousePosition(e.Location));
                 this._currentRectanglePoint = e.Location;
@@ -518,7 +581,43 @@ namespace AITool
 
         private void pbMaskImage_MouseUp(object sender, MouseEventArgs e)
         {
-            if (this.rbBrush.Checked)
+            if (this.rbBrush.Checked && this._erasing)
+            {
+                if (this._currentPoints.GetPoints().Count > 1)
+                {
+                    Point[] pts = this._currentPoints.GetPoints().ToArray();
+                    int size = this.BrushSize;
+                    this.EraseFromMask(g =>
+                    {
+                        using Pen clear = new Pen(Color.FromArgb(0, 0, 0, 0), size);
+                        clear.LineJoin = LineJoin.Round;
+                        clear.StartCap = LineCap.Round;
+                        clear.EndCap = LineCap.Round;
+                        g.DrawLines(clear, pts);
+                    });
+                }
+                else
+                    this.pbMaskImage.Image = this.MergeBitmaps(this._cameraLayer, this.AdjustImageOpacity(this._transparentLayer, DEFAULT_OPACITY));
+                this._inProgessLayer = null;
+                this._currentPoints = new PointHistory();
+                this._erasing = false;
+            }
+            else if (this.rbRectangle.Checked && this._erasing && (e.Button == MouseButtons.Left || e.Button == MouseButtons.Right))
+            {
+                this._drawing = false;
+                Rectangle r = this.getScaledRectangle();
+                if (r.Width > 0 && r.Height > 0)
+                {
+                    using SolidBrush clear = new SolidBrush(Color.FromArgb(0, 0, 0, 0));
+                    this.EraseFromMask(g => g.FillRectangle(clear, r));
+                }
+                this._startRectanglePoint = Point.Empty;
+                this._currentRectanglePoint = Point.Empty;
+                this._inProgessLayer = null;
+                this._erasing = false;
+                this.pbMaskImage.Invalidate();
+            }
+            else if (this.rbBrush.Checked)
             {
                 if (this._inProgessLayer != null)
                 {
