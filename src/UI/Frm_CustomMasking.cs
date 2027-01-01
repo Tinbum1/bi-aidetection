@@ -439,10 +439,16 @@ namespace AITool
                     Text = "Erase",
                     AutoSize = true,
                     Anchor = AnchorStyles.Left,
-                    Margin = new Padding(20, 6, 6, 6),
+                    Margin = new Padding(14, 6, 6, 6),
                     Name = "cbErase"
                 };
-                this.rbBrush.Margin = new Padding(25, 6, 6, 6);   //(was 55: makes room for Erase on the same line)
+                //The tools row is a fixed width, and Rectangle had a wide gap after it, so Erase went onto a
+                //hidden second line. Smaller gaps fit it on the same line; and the row no longer wraps, so
+                //nothing can drop out of sight.
+                this.label1.Margin = new Padding(8, 0, 6, 0);       //(was 22 on the left)
+                this.rbBrush.Margin = new Padding(20, 6, 6, 6);     //(was 55 on the left)
+                this.rbRectangle.Margin = new Padding(6, 6, 6, 6);  //(was 55 on the right)
+                this.flowLayoutPanel1.WrapContents = false;
                 this.flowLayoutPanel1.Controls.Add(this.cbErase);
                 this.toolTip1.SetToolTip(this.cbErase, "Ticked: the brush or rectangle removes the mask instead of adding it.\r\nYou can also drag with the RIGHT mouse button to remove, without ticking this.");
             }
