@@ -98,16 +98,12 @@ namespace AITool
 
             RunWindow();
 
-            //This copy stopped the service to open its window: offer to start it again now the window is closed
+            //The window was closed with "Yes: keep running as a service" (Shell_FormClosing): start the service now
             //(not when closing to restart, or if the service was removed meanwhile)
             try
             {
-                if (WindowsService.StoppedByUs && !AITOOL.Restart && WindowsService.GetState() == WindowsService.Stopped)
-                {
-                    if (MessageBox.Show("AITool stopped its Windows service to open this window.\r\n\r\nStart the service again now?\r\n(Windows will ask for permission.)",
-                        "AITool service", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-                        WindowsService.StartAfterExit(Environment.ProcessId);
-                }
+                if (WindowsService.StartOnExit && !AITOOL.Restart && WindowsService.GetState() == WindowsService.Stopped)
+                    WindowsService.StartAfterExit(Environment.ProcessId);
             }
             catch { }
         }

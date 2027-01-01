@@ -85,8 +85,12 @@ namespace AITool
         //service states (SERVICE_STATUS.dwCurrentState)
         public const int NotInstalled = 0, Stopped = 1, StartPending = 2, StopPending = 3, Running = 4, ContinuePending = 5, PausePending = 6, Paused = 7;
 
-        //Set by the desktop copy when it stopped the service to open its window, so it can offer to start it again
+        //Set by the desktop copy when it stopped the service to open its window
         public static bool StoppedByUs = false;
+
+        //Set when the window is closed with "Yes: keep running as a service": the service is started once this AITool
+        //has closed (see Program.Main)
+        public static bool StartOnExit = false;
 
         //Set (in service mode) when AITool closes to restart (e.g. Telegram "restart"): the service reports a failure,
         //so Windows restarts it (the recovery settings made when it was installed)

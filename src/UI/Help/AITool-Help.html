@@ -529,7 +529,8 @@
 <h4>While it runs as a service</h4>
 <ul>
   <li>There's no window. Use the <a href="#phone">phone page</a> and the Log. Anything AITool would normally ask about (like an update it found) goes in the Log.</li>
-  <li><b>To use the window</b>, open AITool as usual. Only one AITool can run, so it asks: <i>Yes: stop the service and open AITool here</i>, or <i>No: leave it running</i>. When you close that window, it offers to start the service again.</li>
+  <li><b>To use the window</b>, open AITool as usual. Only one AITool can run, so it asks: <i>Yes: stop the service and open AITool here</i>, or <i>No: leave it running</i>.</li>
+  <li><b>Closing the window</b> (the X, or Exit in the tray menu) while the service is stopped asks whether to keep AITool running as a service: <i>Yes</i> closes the window and starts the service (Windows asks for permission), <i>No</i> closes AITool completely (the service starts again when Windows next starts), and <i>Cancel</i> keeps the window open.</li>
   <li>Updates: the installer stops the service, updates AITool and starts it again.</li>
 </ul>
 <h4>Things to know</h4>

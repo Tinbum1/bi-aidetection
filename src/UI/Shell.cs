@@ -5275,9 +5275,33 @@ namespace AITool
             }
 
 
+            //Closed by hand (the X, or Exit in the tray menu) while an AITool Windows service is set up but stopped (e.g.
+            //stopped to open this window): ask whether to keep AITool running as the service. This question also
+            //does the job of "Stop and close AI Tool?" (Cancel keeps the window open), so that isn't asked as well.
+            bool askedAboutService = false;
+            if (!Global.IsService && !Restart && !ResetSettings && !CloseImmediately &&
+                (e.CloseReason == CloseReason.UserClosing || e.CloseReason == CloseReason.ApplicationExitCall) &&
+                WindowsService.GetState() == WindowsService.Stopped)
+            {
+                askedAboutService = true;
+                DialogResult r = MessageBox.Show(this,
+                    "Keep AITool running in the background as a Windows service?\r\n\r\n" +
+                    "Yes: Close this window and start the service\r\n(Windows will ask for permission)\r\n\r\n" +
+                    "No: Close AITool completely\r\n(the service starts again when Windows next starts)\r\n\r\n" +
+                    "Cancel: Don't close",
+                    "Close AITool", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button1);
+                if (r == DialogResult.Cancel)
+                {
+                    e.Cancel = true;
+                    return;
+                }
+                WindowsService.StartOnExit = (r == DialogResult.Yes);
+                Log(WindowsService.StartOnExit ? "Closing AITool: the Windows service will be started in its place." : "Closing AITool: the Windows service was left stopped.");
+            }
+
             try
             {
-                if (!Restart && !ResetSettings && !CloseImmediately && e.CloseReason != CloseReason.WindowsShutDown && AppSettings.Settings.close_instantly <= 0) //if it's either enabled or not set  -1 = not set | 0 = ask for confirmation | 1 = don't ask
+                if (!askedAboutService && !Restart && !ResetSettings && !CloseImmediately && e.CloseReason != CloseReason.WindowsShutDown && AppSettings.Settings.close_instantly <= 0) //if it's either enabled or not set  -1 = not set | 0 = ask for confirmation | 1 = don't ask
                 {
                     using (var form = new InputForm($"Stop and close AI Tool?", "AI Tool", false))
                     {
