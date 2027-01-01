@@ -4,9 +4,10 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 
 ## Latest changes
 
-- **Service close question fixed (patch 44):** closing AITool only asks about keeping it running as a service when that service is set to start with Windows (not Manual or Disabled), and the question names the service.
-- **Window opens as you left it (patch 44):** while running as a service, AITool no longer saves its unseen window's size, position and History columns over yours.
-- **No hidden questions when NSSM stops AITool (patch 44):** "Stop and close AI Tool?" is never asked when AITool is closed by a service manager or another program, where nobody could answer it.
+- **Help brought up to date (patch 45):** the Help now also covers the start-up Min/Max repair, Size Learning's Sort, custom model lists, Check for updates in full, and the service keeping your window layout.
+- **Objects your AI servers can't find are hidden (patch 46):** Relevant Objects (and the phone page) hide objects none of a camera's AI servers can find, such as TV or Bench with ipcam-general. They're kept with their settings and come back if a server that finds them is added.
+- **Vehicles from ipcam-general now alert (patch 46):** its "Vehicle" wasn't in AITool's lists, so it was an unknown object. It's now added (with Car's settings), sent to the plate reader, and counted in History's Vehicles filter.
+- **Face server fix (patch 46):** a refinement server with "Person" in its list was sent every relevant object; now only people.
 
 ## All changes
 
@@ -727,6 +728,36 @@ Open it with the new Help button at the bottom of the Settings tab
 F1. The installer's last page has "Open the AITool Help" next to
 starting AITool: ticked the first time, then as you left it at your
 last install.
+
+### Patch 46: Objects your servers can find
+
+Each kind of AI server only finds certain objects: e.g. CodeProject.
+AI's ipcam-general model only finds Person and Vehicle. The Relevant
+Objects window now hides the objects none of the camera's switched-on
+AI servers can find (TV, Bench, Bear... and with ipcam-general even
+Car and Truck). A button on its toolbar says how many ("31 hidden: no
+AI server finds them"); click it to show them all, and hover for what
+the servers can find. Nothing is deleted: hidden objects keep their
+settings and come back by themselves if a server that can find them
+is added. Nothing is hidden if any of the camera's servers uses a
+custom model or a service whose objects aren't known (DOODS, AWS,
+SightHound). The phone page's camera Objects tab hides them too.
+The other way round: an object a server CAN find that isn't in a
+camera's list was an "unknown object" and could never alert. ipcam-
+general calls every car, van and lorry "Vehicle", which isn't in
+AITool's list, so vehicles never alerted with it. Such objects are
+now added to each of the camera's lists (Relevant Objects, Telegram,
+Pushover, MQTT, dynamic masking), when AITool starts and when the AI
+servers window is closed: Vehicle with that list's Car settings if
+Car is switched on, anything else switched off. The Log says what
+was added.
+Also: a refinement server (e.g. the plate reader) only checked
+objects in its list, such as Car or Truck, so it never saw
+ipcam-general's "Vehicle". A Vehicle now goes to a refinement server
+whose list has any vehicle. "Vehicle" also counts as a vehicle in
+History's Vehicles filter (and the phone page's). And a refinement
+server whose list included "Person" (e.g. a face server) was sent
+EVERY relevant object, not just people; now only people.
 
 ### Optional extras (not in the releases)
 

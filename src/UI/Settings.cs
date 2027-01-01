@@ -188,6 +188,7 @@ namespace AITool
             public int HistoryHoursBetweenCleaning = 24;
 
             public int MaxHistoryAgeDays = 14;
+            public bool HideObjectsNoServerFinds = true;       //Relevant Objects: hide objects none of the camera's AI servers can find (e.g. TV with ipcam-general); kept, just not shown (patch 46)
             public string SettingsBackupFolder = "";            //Other settings > Backup folder: where the weekly settings backups go ("" = _Settings\Backups)
 
             public string ObjectPriority = "Ambulance, person, people, bear, fox, elephant, car, truck, pickup truck, SUV, van, bicycle, motorcycle, motorbike, bus, license plate, dog, horse, kangaroo, boat, train, zebra, giraffe, cow, pig, skunk, raccoon, sheep, rabbit, cat, bird, squirrel";

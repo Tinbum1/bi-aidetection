@@ -207,7 +207,7 @@ namespace AITool
         //"car" matched "carrot", "cat" matched "located", etc.
         private static readonly System.Text.RegularExpressions.Regex PersonWords = new System.Text.RegularExpressions.Regex(@"\b(person|people)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
         private static readonly System.Text.RegularExpressions.Regex FaceWords = new System.Text.RegularExpressions.Regex(@"\bfaces?\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
-        private static readonly System.Text.RegularExpressions.Regex VehicleWords = new System.Text.RegularExpressions.Regex(@"\b(car|truck|pickup truck|bus|bicycle|motorcycle|motorbike|boat|suv|van|train|airplane|ambulance)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+        private static readonly System.Text.RegularExpressions.Regex VehicleWords = new System.Text.RegularExpressions.Regex(@"\b(vehicle|car|truck|pickup truck|bus|bicycle|motorcycle|motorbike|boat|suv|van|train|airplane|ambulance)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
         private static readonly System.Text.RegularExpressions.Regex AnimalWords = new System.Text.RegularExpressions.Regex(@"\b(dog|cat|bird|bear|sheep|cow|horse|elephant|zebra|pig|skunk|raccoon|rabbit|fox|giraffe|deer|squirrel|hedgehog|badger)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
 
         /// <summary>True for a vehicle label such as 'Car', 'Truck' or 'Motorcycle' (whole words)</summary>

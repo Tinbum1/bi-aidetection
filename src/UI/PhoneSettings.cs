@@ -157,8 +157,22 @@ namespace AITool
                 case "objects":
                     g.Name = "Relevant objects (tap one for its confidence, sizes and times)";
                     if (c.DefaultTriggeringObjects != null)
+                    {
+                        //objects none of this camera's AI servers can find are left out, as in Relevant Objects (patch 46)
+                        HashSet<string> findable = ServerLabels.FindableFor(c);
+                        int hidden = 0;
                         foreach (ClsRelevantObject o in c.DefaultTriggeringObjects.ObjectList.OrderBy(o => o.Name))
+                        {
+                            if (ServerLabels.IsHidden(o, findable))
+                            {
+                                hidden++;
+                                continue;
+                            }
                             g.Links.Add((o.Name, "object:" + c.Name + "|" + o.Name, o.Enabled ? $"{o.Threshold_lower:0}-{o.Threshold_upper:0}%, size {o.PredSizeMinPercentOfImage:0.##}-{o.PredSizeMaxPercentOfImage:0.##}%" : "off"));
+                        }
+                        if (hidden > 0)
+                            g.Name += $" - {hidden} hidden that no AI server for this camera can find";
+                    }
                     break;
                 default:
                     throw new ArgumentException("Unknown page.");

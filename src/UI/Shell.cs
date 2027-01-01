@@ -6447,12 +6447,21 @@ namespace AITool
             }
         }
 
+        //(patch 46) objects the AI servers can find are added to cameras' lists once, after AITool has started
+        private bool FindableObjectsChecked = false;
+
         private async void HistoryUpdateListTimer_Tick(object sender, EventArgs e)
         {
             if (IsClosing)
                 return;
 
             this.ShowLimitRepairs();
+
+            if (!this.FindableObjectsChecked)
+            {
+                this.FindableObjectsChecked = true;
+                ServerLabels.AddFindableObjects();
+            }
 
             if (!AppSettings.AlreadyRunning)
                 Global.SaveRegSetting("LastShutdownState", $"checkpoint: HistoryUpdateTimer: {DateTime.Now}");
@@ -7683,6 +7692,8 @@ namespace AITool
                 //sort AIURLList so that all items enabled are at the top. Use OrderbyDescending so that the order is preserved
                 AppSettings.Settings.AIURLList = AppSettings.Settings.AIURLList.OrderByDescending(x => x.Enabled).ToList();
             }
+            //a server that finds new objects (e.g. ipcam-general's "Vehicle") adds them to the cameras' lists (patch 46)
+            ServerLabels.AddFindableObjects();
 
             UpdateAIURLs();
         }

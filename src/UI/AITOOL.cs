@@ -1077,13 +1077,19 @@ namespace AITool
                                 if (pred.Result == ResultType.Relevant)
                                 {
                                     refinepreds += pred.Label + ",";
-                                    if (AppSettings.Settings.AIURLList[i].RefinementObjects.Has("animal") && pred.ObjType == ObjectType.Animal)
+                                    string refineObjs = AppSettings.Settings.AIURLList[i].RefinementObjects ?? "";
+                                    if (refineObjs.Has("animal") && pred.ObjType == ObjectType.Animal)
                                         fnd = true;
-                                    else if (AppSettings.Settings.AIURLList[i].RefinementObjects.Has("person") || AppSettings.Settings.AIURLList[i].RefinementObjects.Has("people") && pred.ObjType == ObjectType.Person)
+                                    //(brackets added: "Person" in the list used to send EVERY relevant object to this server, not just people)
+                                    else if ((refineObjs.Has("person") || refineObjs.Has("people")) && pred.ObjType == ObjectType.Person)
                                         fnd = true;
-                                    else if (AppSettings.Settings.AIURLList[i].RefinementObjects.Has("vehicle") && pred.ObjType == ObjectType.Vehicle)
+                                    else if (refineObjs.Has("vehicle") && pred.ObjType == ObjectType.Vehicle)
                                         fnd = true;
-                                    else if (Global.IsInList(pred.Label, AppSettings.Settings.AIURLList[i].RefinementObjects))
+                                    else if (Global.IsInList(pred.Label, refineObjs))
+                                        fnd = true;
+                                    //A model that only says "Vehicle" (e.g. CodeProject.AI's ipcam-general) never finds "Car" or "Truck":
+                                    //a Vehicle goes to a refinement server whose list has any vehicle (e.g. the plate reader's Car, Truck...)
+                                    else if (pred.Label.EqualsIgnoreCase("vehicle") && refineObjs.Split(new[] { ',', ';', '|' }, StringSplitOptions.RemoveEmptyEntries).Any(o => History.IsVehicleName(o.Trim())))
                                         fnd = true;
 
                                     if (fnd)

@@ -163,10 +163,64 @@ namespace AITool
 
         }
 
+        //---- Hide objects no AI server can find (patch 46) ----
+        //e.g. with only CodeProject.AI's ipcam-general model (Person, Vehicle), "TV", "Bench" and "Bear" can never be
+        //found, so they're hidden from this list. They aren't deleted: their settings are kept, and they show again
+        //if a server that can find them is added (or untick the button to see them all).
+        private ToolStripButton btHideUnfindable = null;
+
+        private void ApplyHideUnfindable()
+        {
+            try
+            {
+                if (this.btHideUnfindable == null)
+                {
+                    this.btHideUnfindable = new ToolStripButton
+                    {
+                        CheckOnClick = true,
+                        Checked = AppSettings.Settings.HideObjectsNoServerFinds,
+                        DisplayStyle = ToolStripItemDisplayStyle.Text,
+                        Alignment = ToolStripItemAlignment.Right
+                    };
+                    this.btHideUnfindable.CheckedChanged += (o, a) =>
+                    {
+                        AppSettings.Settings.HideObjectsNoServerFinds = this.btHideUnfindable.Checked;
+                        AppSettings.SaveAsync(true);
+                        this.ApplyHideUnfindable();
+                    };
+                    this.toolStrip1.Items.Add(this.btHideUnfindable);
+                }
+
+                Camera cam = this.TempObjectManager == null ? null : AppSettings.Settings.CameraList.FirstOrDefault(c => c != null && c.Name.EqualsIgnoreCase(this.TempObjectManager.CameraName));
+                HashSet<string> findable = ServerLabels.FindableFor(cam);
+                int hidden = 0;
+                if (findable != null && this.TempObjectManager != null)
+                    hidden = this.TempObjectManager.ObjectList.Count(ro => ServerLabels.WouldHide(ro, findable));
+
+                this.FOLV_RelevantObjects.UseFiltering = true;
+                this.FOLV_RelevantObjects.ModelFilter = new ModelFilter(o => !ServerLabels.IsHidden(o as ClsRelevantObject, findable));
+
+                this.btHideUnfindable.Visible = findable != null && hidden > 0;
+                this.btHideUnfindable.Text = AppSettings.Settings.HideObjectsNoServerFinds
+                    ? $"{hidden} hidden: no AI server finds them"
+                    : $"Hide the {hidden} no AI server finds";
+                this.btHideUnfindable.ToolTipText = findable == null
+                    ? ""
+                    : "Objects none of this camera's AI servers can find (e.g. TV or Bench with ipcam-general).\r\n" +
+                      "Hidden ones are kept with their settings, and show again if you add a server that can find them.\r\n" +
+                      "The servers here can find: " + string.Join(", ", findable.OrderBy(l => l));
+            }
+            catch (Exception ex)
+            {
+                AITOOL.Log($"Debug: Relevant Objects: hiding objects no server finds: {ex.Msg()}");
+            }
+        }
+
         private void LoadROMList()
         {
             //Global_GUI.UpdateFOLV(FOLV_RelevantObjects, this.TempObjectManager.ObjectList, UseSelected: true, SelectObject: this.ro, FullRefresh: true, ForcedSelection: true);
             Global_GUI.UpdateFOLV(FOLV_RelevantObjects, this.TempObjectManager.ObjectList, FullRefresh: true);
+            this.ApplyHideUnfindable();
 
             Global_GUI.GroupboxEnableDisable(groupBox1, cb_enabled);
         }

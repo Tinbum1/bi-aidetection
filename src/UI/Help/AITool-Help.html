@@ -299,7 +299,7 @@
 <p>Whether AITool is running, how many pictures are waiting in the queue, what it's doing now, and the version.</p>
 
 <h3 id="tab-stats">Stats</h3>
-<p>Graphs for all cameras or one: a <b>Timeline</b> of relevant and false alerts, the <b>Frequencies of alert result confidences</b>, and input rates. <span class="ui">Reset Stats</span> starts the counts and graphs again from now (no History is deleted). Pictures you've <a href="#tools-marking">marked as wrongly relevant</a> count as false alerts.</p>
+<p>Graphs for all cameras or one (a camera shows only its own pictures, not those of cameras whose names start the same): a <b>Timeline</b> of relevant and false alerts, the <b>Frequencies of alert result confidences</b>, and input rates. <span class="ui">Reset Stats</span> starts the counts and graphs again from now (no History is deleted). Pictures you've <a href="#tools-marking">marked as wrongly relevant</a> count as false alerts.</p>
 
 <h3 id="tab-history">History</h3>
 <p>Every picture AITool has checked, newest first, with the picture on the right. Click a row to see it; the boxes show what was found (green for relevant, other colours for turned down), and the yellow area is the mask.</p>
@@ -311,7 +311,7 @@
 <table>
   <tr><th>Button</th><th>What it does</th></tr>
   <tr><td>Camera list</td><td>Show all cameras, or one.</td></tr>
-  <tr><td>History Filters</td><td><span class="ui">Only Relevant</span>, <span class="ui">Only False / Irrelevant</span>, <span class="ui">People</span> / <span class="ui">Animals</span> / <span class="ui">Vehicles</span> (each <i>Off</i>, <i>Any</i>, or a type such as Person, Dog or Car), <span class="ui">Only Skipped</span>, <span class="ui">Only Masked</span>, and hide or show only pictures <a href="#tools-marking">marked wrongly relevant</a>.</td></tr>
+  <tr><td>History Filters</td><td><span class="ui">Only Relevant</span>, <span class="ui">Only False / Irrelevant</span>, <span class="ui">People</span> / <span class="ui">Animals</span> / <span class="ui">Vehicles</span> (each <i>Off</i>, <i>Any</i>, or a type such as Person, Dog or Car; <i>Any</i> vehicle includes a plain "Vehicle" from ipcam-general), <span class="ui">Only Skipped</span>, <span class="ui">Only Masked</span>, and hide or show only pictures <a href="#tools-marking">marked wrongly relevant</a>.</td></tr>
   <tr><td>Day and Time (calendar icon)</td><td>Only pictures from a day (today, yesterday, the last 7 days, or between two dates) and/or a time of day (e.g. 22:00 to 06:00, across midnight). While it's filtering, the button is pressed in and says what it shows. <span class="ui">Clear</span> turns it off.</td></tr>
   <tr><td>History Settings</td><td><span class="ui">Show Mask</span>, <span class="ui">Show Objects</span>, <span class="ui">Show Only Relevant Objects</span>, <span class="ui">Follow History List</span> (jump to each new picture), <span class="ui">Automatically Refresh</span>, and what to keep: <span class="ui">Store False Alerts</span>, <span class="ui">Store Masked Alerts</span>, <span class="ui">Store Unknown Objects</span> (pictures with only objects the camera doesn't list). Also <span class="ui">Restrict Threshold at Source</span> and <span class="ui">Merge Duplicate Predictions</span>.</td></tr>
   <tr><td>Prediction Details</td><td>Every object found in the selected picture: label, confidence, size, position, and exactly why each passed or was turned down. Right-click one to create a static mask for it.</td></tr>
@@ -390,7 +390,15 @@
   <tr><td>Limit Size Percentage: Min %, Max %</td><td>The object's size as a % of the picture. A Max stops huge false objects (rain on the lens); a Min stops tiny ones (far-off specks).</td></tr>
   <tr><td>Object Ignores Image Mask / Dynamic Mask</td><td>Let this object through even where the camera's image mask or dynamic masks would stop it.</td></tr>
 </table>
-<p>Buttons: <span class="ui">Add</span>, <span class="ui">Delete</span>, <span class="ui">Up</span>, <span class="ui">Down</span>, <span class="ui">Add Defaults</span>, <span class="ui">Reset</span>, <span class="ui">Reset Size Stats</span> and <span class="ui">Reset Size Stats (All Cameras)</span> (clear the recorded smallest/average/largest sizes, which the size report uses). A Max lower than its Min isn't allowed: to raise both, change Max first; to lower both, change Min first.</p>
+<h4>Objects your AI servers can't find</h4>
+<p>Each kind of AI server only finds certain objects. CodeProject.AI's <code>ipcam-general</code> model, for example, only finds <b>Person</b> and <b>Vehicle</b>, so a camera's TV, Bench, Bear (and even Car or Truck) can never be found. The list <b>hides</b> objects that none of the camera's switched-on AI servers can find: the toolbar button says how many (e.g. "31 hidden: no AI server finds them"). Click it to show them all again; hover over it to see what the servers can find.</p>
+<ul>
+  <li>Hidden objects aren't deleted: their settings are kept, and they show again by themselves if you add a server that can find them.</li>
+  <li>Nothing is hidden if any of the camera's servers uses a custom model, or a service whose objects aren't known (DOODS, AWS, SightHound): AITool can't tell what those find.</li>
+  <li>The other way round: an object a server <i>can</i> find that isn't in a camera's list would be an unknown object and could never alert, so AITool adds it. <b>Vehicle</b> (from ipcam-general) gets the camera's <b>Car</b> settings if Car is switched on; anything else is added switched off, for you to switch on. This happens when AITool starts and when you close the AI servers window, and the Log says what was added.</li>
+</ul>
+<p>The phone page's camera Objects tab hides the same objects.</p>
+<p>Buttons: <span class="ui">Add</span>, <span class="ui">Delete</span>, <span class="ui">Up</span>, <span class="ui">Down</span>, <span class="ui">Add Defaults</span>, <span class="ui">Reset</span>, <span class="ui">Reset Size Stats</span> and <span class="ui">Reset Size Stats (All Cameras)</span> (clear the recorded smallest/average/largest sizes, which the size report uses). A Max lower than its Min isn't allowed: to raise both, change Max first; to lower both, change Min first. If settings that are already the wrong way round are found when AITool starts, they're repaired (confidence Max set to 100%, size Min and Max swapped), and a window lists each one (it's written to the Log too).</p>
 
 <h3 id="cam-limits">Prediction Tolerances</h3>
 <p><span class="ui">Prediction Tolerances &gt; Settings</span> holds limits that apply to every object on the camera:</p>
@@ -483,7 +491,7 @@
   <tr><td>Timeout, Max Images Per Month</td><td>How long to wait for an answer, and a monthly limit (for paid services).</td></tr>
   <tr><td>Skip to the next server when...</td><td>Move on if AITool's queue, or the server's own queue, is too long or too slow.</td></tr>
   <tr><td>Link / Combine Results with other servers</td><td>Also ask other servers about every picture and combine the answers (e.g. a normal model plus a custom one). "Use ONLY as linked server" keeps this one for that.</td></tr>
-  <tr><td>Use as Refinement Server</td><td>Only ask this server when another server has found certain objects first (e.g. a plate reader when a Car is found, a face server when a Person is found). Cameras listed under it always use it, even when nothing was found first (made for reading plates at night). <span class="ui">Skip objects that are already masked</span> avoids re-reading the same parked car.</td></tr>
+  <tr><td>Use as Refinement Server</td><td>Only ask this server when another server has found certain objects first (e.g. a plate reader when a Car is found, a face server when a Person is found; "no face found" just means nothing was found, not an error). A <b>Vehicle</b> from a model like ipcam-general goes to a refinement server whose list has any vehicle (Car, Truck...), so the plate reader still works with it. Cameras listed under it always use it, even when nothing was found first (made for reading plates at night). <span class="ui">Skip objects that are already masked</span> avoids re-reading the same parked car.</td></tr>
   <tr><td>Clear Stats</td><td>Reset its counts and timings.</td></tr>
 </table>
 <p>With <span class="ui">Queued</span> ticked on the Settings tab, pictures go to whichever server is free first, so several servers share the work. If a server fails or times out, the picture is sent to another.</p>
@@ -529,6 +537,7 @@
 <h4>While it runs as a service</h4>
 <ul>
   <li>There's no window. Use the <a href="#phone">phone page</a> and the Log. Anything AITool would normally ask about (like an update it found) goes in the Log.</li>
+  <li>It doesn't save its unseen window's size, position or History columns, so AITool's window opens as you left it when you next open it.</li>
   <li><b>To use the window</b>, open AITool as usual. Only one AITool can run, so it asks: <i>Yes: stop the service and open AITool here</i>, or <i>No: leave it running</i>.</li>
   <li><b>Closing the window</b> (the X, or Exit in the tray menu) while the service is stopped, and set to start with Windows (Automatic), asks whether to keep AITool running as a service: <i>Yes</i> closes the window and starts the service (Windows asks for permission), <i>No</i> closes AITool completely (the service starts again when Windows next starts), and <i>Cancel</i> keeps the window open. A service you've set to Manual or Disabled in Services isn't asked about: it only runs when you start it.</li>
   <li>Updates: the installer stops the service, updates AITool and starts it again.</li>
@@ -551,7 +560,7 @@
   <li>Scripts &gt; <span class="ui">Size Learning</span>, pick a camera and tick <span class="ui">Learn size limits for 7 days</span> (or <span class="ui">Start all cameras</span>).</li>
   <li>While it learns, the camera's size limits don't block its objects, so it sees the real range of sizes.</li>
   <li>Every 10 minutes it works out each object's limits from History: Max = largest + 10%, Min = smallest &minus; 10%, leaving out the top and bottom 2% so one odd detection doesn't set a limit, once an object has 20 detections. (All four numbers can be changed.)</li>
-  <li>The window shows each object's detections, sizes, limits now and as learned, and its 5 largest and 5 smallest pictures. Double-click one to see it; <span class="ui">Mark as wrong</span> leaves it out.</li>
+  <li>The window shows each object's detections, sizes, limits now and as learned, and its 5 largest and 5 smallest pictures. Double-click one to see it; <span class="ui">Mark as wrong</span> leaves it out. <span class="ui">Sort</span> lists the objects alphabetically, or active first (switched-on objects with detections, most first, then those with none yet, then switched-off ones, greyed out).</li>
   <li>When the days are up, the limits are set one last time and learning stops. <span class="ui">Set these limits now</span> sets learned limits from recent History at any time.</li>
 </ol>
 
@@ -577,7 +586,7 @@
 <h2 id="updates">14. Updates</h2>
 <ul>
   <li><b>Automatic:</b> Settings tab &gt; <span class="ui">Updates</span> &gt; <span class="ui">Check automatically</span>: Off, Daily, Weekly or Monthly. When a newer release is found, a message shows <b>what's new</b> (in every release since yours, if you've missed some) and offers <i>Yes: Download and install</i>, <i>No: Remind me at the next check</i>, or <i>Cancel: Skip this version</i>. When AITool is in the tray, the tray icon shows a note instead.</li>
-  <li><b>By hand:</b> <span class="ui">Updates</span> shows the latest release, whether yours is up to date, the release notes, and <span class="ui">Download</span>.</li>
+  <li><b>By hand:</b> <span class="ui">Updates</span> shows the latest release and whether yours is up to date ("You're running the latest version" in green, or "A newer version is available" in orange). <span class="ui">Download</span> saves its installer to your Downloads folder, then offers to close AITool and run it (or leave it in Downloads). <span class="ui">Release Notes</span> lists the releases and their changes. <span class="ui">Report Issue</span> and <span class="ui">AITool on GitHub</span> go to this version's GitHub page. "Original (VorlonCD)" shows VorlonCD's last release as a link only: don't install it over this version, as it would remove all these changes.</li>
   <li>After updating, AITool checks the new version really was installed, and says so if not.</li>
   <li>Builds you make yourself (version <code>3.x.0</code>) aren't offered updates, because their number can't be compared.</li>
 </ul>
@@ -635,6 +644,9 @@
   <li>A slow server (e.g. a large model on a small computer) may need a longer Timeout, or more servers to share the work.</li>
   <li>When a server fails, AITool sends the picture to another ("Putting image back in queue" in the Log).</li>
 </ul>
+
+<h4>"No custom models found" (e.g. the number plate reader)</h4>
+<p>CodeProject.AI only loads its custom models (such as the licence-plate model) when something asks for the list. AITool asks each CodeProject.AI server for it before the first picture, every 10 minutes, and straight after a failed request, so models are found again after CodeProject.AI restarts. A picture that arrives in the seconds just after a restart is tried a second time ("Trying this image again" in the Log). If it keeps happening, check the module is running in CodeProject.AI's dashboard.</p>
 
 <h4>Alerts aren't confirmed or cancelled in Blue Iris</h4>
 <ul>
