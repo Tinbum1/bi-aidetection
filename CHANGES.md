@@ -1,10 +1,9 @@
-# AITool, with fixes and updates
+﻿# AITool, with fixes and updates
 
 This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (AITool) with fixes and updates. Downloads are on the [Releases](../../releases) page: the installer (with .NET included) or a zip.
 
 ## Latest changes
 
-- **Clearer update question (patch 41):** when the automatic check finds a newer release, the question now reads "Yes: Download and install", "No: Remind me at the next check" and "Cancel: Skip this version", with a blank line between each.
 - **No more lock-ups on damaged pictures (patch 39):** a picture that couldn't be read was retried for ever, freezing AITool if you clicked it in History, or stopping new pictures being handled. Now it's tried a few times, then skipped with an "Image is corrupt" line in the Log.
 - **Update message lists what's new (patch 41):** when the automatic check finds a newer release, the message now shows that release's "What's new" list above the Yes / No / Cancel choices.
 
