@@ -429,7 +429,55 @@ namespace AITool
                     "On the phone, open " + string.Join(" or ", PhoneServer.Addresses((int)nudPort.Value)) + " and log in with a user name and password from Users... (Full users can also pause cameras and change settings; View only users can only look). " +
                     "Windows may ask whether to allow AITool on the network: allow it for private networks. Away from home, use a VPN (e.g. Tailscale) rather than opening a port on your router. " +
                     "Now: " + PhoneServer.Status, System.Drawing.Color.DimGray), 1, 13);
-                t.Controls.Add(btns, 1, 14);
+                //Windows service (patch 44)
+                System.Windows.Forms.Label lbService = new System.Windows.Forms.Label { AutoSize = true, Margin = new System.Windows.Forms.Padding(3, 8, 12, 3) };
+                System.Windows.Forms.Button btSvcInstall = new System.Windows.Forms.Button { Text = "Install...", AutoSize = true, Height = 26 };
+                System.Windows.Forms.Button btSvcRemove = new System.Windows.Forms.Button { Text = "Remove...", AutoSize = true, Height = 26 };
+                void ServiceText()
+                {
+                    bool installed = WindowsService.IsInstalled;
+                    lbService.Text = "Now: " + WindowsService.StateText();
+                    btSvcInstall.Enabled = !installed;
+                    btSvcRemove.Enabled = installed;
+                }
+                ServiceText();
+                t.Controls.Add(L("Windows service:", true), 0, 15);
+                t.Controls.Add(Row(btSvcInstall, btSvcRemove, lbService), 1, 15);
+                t.Controls.Add(Note("Runs AITool in the background as a Windows service (like Blue Iris's), so it starts with Windows before anyone logs in and carries on when you log off. " +
+                    "A service has no window: see History and cameras on the phone page, and the Log. To use the window, open AITool as usual: it offers to stop the service, and to start it again when you close it. " +
+                    "It runs as Windows' own System account, so it can't see mapped network drives (use \\\\computer\\share paths instead). Windows asks for permission to install or remove it.", System.Drawing.Color.DimGray), 1, 16);
+                btSvcInstall.Click += (o, a) =>
+                {
+                    if (MessageBox.Show(f, "Install AITool as a Windows service?\r\n\r\n" +
+                        "It will start with Windows (before anyone logs in) and run in the background with no window.\r\n\r\n" +
+                        "Windows will ask for permission. This AITool then closes, and the service starts in its place.",
+                        "Windows service", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                        return;
+                    if (!WindowsService.Install(Environment.ProcessPath ?? Application.ExecutablePath, Environment.ProcessId))
+                        return;
+                    //"Start with Windows" would open a second copy at log in: the service does that job now
+                    if (AppSettings.Settings.startwithwindows)
+                    {
+                        AppSettings.Settings.startwithwindows = false;
+                        Global.Startup(false);
+                        try { this.cbStartWithWindows.Checked = false; } catch { }
+                    }
+                    f.Close();
+                    //close this copy (the service starts once it has)
+                    this.BeginInvoke(new System.Windows.Forms.MethodInvoker(() => { CloseImmediately = true; this.Close(); }));
+                };
+                btSvcRemove.Click += (o, a) =>
+                {
+                    if (MessageBox.Show(f, "Remove the AITool Windows service?\r\n\r\nAITool will then only run when you open it (or at log in, with Start with Windows on the Settings tab). Windows will ask for permission.",
+                        "Windows service", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                        return;
+                    using (new Global_GUI.CursorWait(true))
+                        WindowsService.Remove();
+                    WindowsService.StoppedByUs = false;
+                    ServiceText();
+                };
+
+                t.Controls.Add(btns, 1, 17);
                 f.AcceptButton = ok;
                 f.CancelButton = cancel;
                 f.Controls.Add(t);
@@ -1012,6 +1060,12 @@ namespace AITool
 
                 this.UpdateAvailableText = $"AITool {latest} is available (you have {cur}).";
                 Log($"Update check: {this.UpdateAvailableText}");
+                if (Global.IsService)
+                {
+                    //running as the Windows service: nobody to ask, so only log it
+                    Log("Update check: AITool is running as a Windows service: open AITool to install the update.");
+                    return;
+                }
                 if (!this.Visible || this.WindowState == FormWindowState.Minimized)
                 {
                     //minimised to the tray: a note from the tray icon (clicking it opens Check for updates)
@@ -1183,6 +1237,25 @@ namespace AITool
 
             //---------------------------------------------------------------------------
             //INITIALIZE HISTORY DB, load settings, ETC
+
+            //---- running as the Windows service (patch 44) ----
+            //No one can see the window, so keep it out of the way, and close when Windows stops the service
+            if (Global.IsService)
+            {
+                try
+                {
+                    this.ShowInTaskbar = false;
+                    this.WindowState = FormWindowState.Minimized;
+                    this.notifyIcon.Visible = false;
+                }
+                catch { }
+                WindowsService.StopRequested = () =>
+                {
+                    try { this.BeginInvoke(new System.Windows.Forms.MethodInvoker(() => { CloseImmediately = true; this.Close(); })); }
+                    catch { }
+                };
+                Log("AITool is running as a Windows service (no window: use the phone page and the Log; open AITool to use its window).");
+            }
 
             if (AppSettings.AlreadyRunning && !Global.IsService)
             {
@@ -4142,7 +4215,8 @@ namespace AITool
             catch (Exception ex)
             {
                 Log("ERROR: LoadCameras() failed: " + ex.Msg());
-                MessageBox.Show("ERROR: LoadCameras() failed: " + ex.Msg());
+                if (!Global.IsService)
+                    MessageBox.Show("ERROR: LoadCameras() failed: " + ex.Msg());
             }
 
         }
@@ -5149,7 +5223,7 @@ namespace AITool
             Log($"------Closing------- CloseReason: {e.CloseReason}");
 
             //unsaved changes on the Cameras tab (when closing for an update or import, only Yes / No: no Cancel)
-            if (!ResetSettings && e.CloseReason != CloseReason.WindowsShutDown && !this.ConfirmCameraChanges(!CloseImmediately && !Restart))
+            if (!Global.IsService && !ResetSettings && e.CloseReason != CloseReason.WindowsShutDown && !this.ConfirmCameraChanges(!CloseImmediately && !Restart))
             {
                 e.Cancel = true;
                 return;
@@ -5233,7 +5307,13 @@ namespace AITool
                     }
 
                     if (Restart)
-                        Application.Restart();
+                    {
+                        //as the Windows service, Windows starts it again (see WindowsService.cs)
+                        if (Global.IsService)
+                            WindowsService.RestartAfterExit = true;
+                        else
+                            Application.Restart();
+                    }
 
                     if (ResetSettings)
                     {
@@ -6267,6 +6347,14 @@ namespace AITool
                 List<string> lines = new List<string>();
                 while (ClsRelevantObject.LimitRepairs.TryDequeue(out string line))
                     lines.Add("- " + line);
+
+                if (Global.IsService)
+                {
+                    //running as the Windows service: nobody to show it to, so it goes in the Log
+                    foreach (string line in lines)
+                        Log("Limit repaired (Max was lower than Min): " + line.TrimStart('-', ' '));
+                    return;
+                }
 
                 MessageBox.Show(this, "These limits had a Max lower than their Min, so the object could never trigger. They have been repaired - please check they're what you want:\r\n\r\n"
                     + string.Join("\r\n", lines.Take(30))

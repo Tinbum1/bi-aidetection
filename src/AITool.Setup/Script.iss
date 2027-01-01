@@ -69,7 +69,12 @@ Name: "desktopicon"; Description: "Create a Desktop shortcut"; Components: full;
 Name: "startmenu"; Description: "Create a Start Menu entry"; Components: full
 Name: "scriptshortcuts"; Description: "Desktop shortcuts for the AITool scripts (size report, alert confidence, alert report)"; Flags: unchecked
 [Run]
-Filename: "{app}\AITOOL.exe"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\AITOOL.exe"; Flags: nowait postinstall skipifsilent; Check: ServiceWasNotRunning
+
+[UninstallRun]
+//AITool's Windows service (if it was installed): stopped and removed with AITool
+Filename: "{sys}\net.exe"; Parameters: "stop AITool"; Flags: runhidden; RunOnceId: "StopAIToolService"
+Filename: "{sys}\sc.exe"; Parameters: "delete AITool"; Flags: runhidden; RunOnceId: "DeleteAIToolService"
 
 [Files]
 //Source: "Script.iss"; DestDir: "{app}"
@@ -82,6 +87,37 @@ Name: "{userdesktop}\AITool alert confidence"; Filename: "{sys}\WindowsPowerShel
 Name: "{userdesktop}\AITool alert report"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-ExecutionPolicy Bypass -File ""{app}\Scripts\AITool-alert-restrictions.ps1"""; WorkingDir: "{app}\Scripts"; Tasks: scriptshortcuts
 
 [Code]
+
+// AITool running as a Windows service (set up in Other settings): stop it so its files can be replaced,
+// and start it again when the install has finished (instead of opening AITool's window).
+var
+  ServiceWasRunning: Boolean;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  rc: Integer;
+begin
+  ServiceWasRunning := False;
+  //"net stop" returns 0 only if the service was running and has now stopped
+  if Exec(ExpandConstant('{sys}\net.exe'), 'stop AITool', '', SW_HIDE, ewWaitUntilTerminated, rc) and (rc = 0) then begin
+    ServiceWasRunning := True;
+    Sleep(3000);   //let AITool finish closing
+  end;
+  Result := '';
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  rc: Integer;
+begin
+  if (CurStep = ssPostInstall) and ServiceWasRunning then
+    Exec(ExpandConstant('{sys}\net.exe'), 'start AITool', '', SW_HIDE, ewNoWait, rc);
+end;
+
+function ServiceWasNotRunning(): Boolean;
+begin
+  Result := not ServiceWasRunning;
+end;
 
 // Place your code here...   
 

@@ -158,6 +158,11 @@ namespace AITool
                 // Return the cached result.
                 return System.Convert.ToBoolean(_isService);
             }
+            //set at start-up when AITool is started as the Windows service ("--service", patch 44)
+            set
+            {
+                _isService = value;
+            }
         }
 
         private static Nullable<bool> _isService = default(Boolean?);

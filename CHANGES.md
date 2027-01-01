@@ -4,9 +4,7 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 
 ## Latest changes
 
-- **No more lock-ups on damaged pictures (patch 39):** a picture that couldn't be read was retried for ever, freezing AITool if you clicked it in History, or stopping new pictures being handled. Now it's tried a few times, then skipped with an "Image is corrupt" line in the Log.
-- **Update message lists what's new (patch 41):** when the automatic check finds a newer release, the message now shows that release's "What's new" list above the Yes / No / Cancel choices.
-- **Erase part of a mask (patch 32):** in the mask editor, tick "Erase" (or drag with the right mouse button) and the brush or rectangle removes the mask where you draw, instead of adding it. No more clearing the whole mask to fix one bit.
+- **Run AITool as a Windows service (patch 44):** Other settings > Windows service > Install... runs AITool in the background like Blue Iris's service: it starts with Windows before anyone logs in and keeps going when you log off. Opening AITool while the service runs offers to stop the service (and to start it again when you close AITool). See History and cameras on the phone page while it runs as a service.
 
 ## All changes
 
@@ -648,6 +646,30 @@ The Log says who paused a camera, marked a picture or changed a
 setting. Away from home, use a VPN (e.g. Tailscale) rather than
 opening a port on your router. Windows may ask whether to allow
 AITool on networks: allow it for private networks.
+
+### Patch 44: Windows service
+
+AITool can run as a Windows service, like Blue Iris's: it starts
+with Windows before anyone logs in, carries on when you log off,
+and shows in Services (services.msc) as "AITool". Set it up in
+Settings tab > Other settings > Windows service > Install...
+(Windows asks for permission). That AITool then closes, and the
+service starts in its place. It starts a little after Windows
+does, and if AITool stops unexpectedly (or is told to restart,
+e.g. by Telegram), Windows starts it again.
+A service has no window, so while it runs AITool doesn't ask
+anything: an update it finds, or a repaired Min/Max limit, goes in
+the Log instead. See History and cameras on the phone page.
+Only one AITool can run, so opening AITool while the service runs
+asks: Yes: stop the service and open AITool here, or No: leave the
+service running. When you then close AITool, it offers to start
+the service again. (If AITool was started at log in by Start with
+Windows, it just doesn't open; Install turns Start with Windows
+off.) Remove... takes the service away again.
+The installer stops the service while it updates AITool and starts
+it again afterwards; uninstalling AITool removes the service.
+The service runs as Windows' own System account, so it can't see
+mapped network drives: give network folders as \\computer\share.
 
 ### Optional extras (not in the releases)
 
