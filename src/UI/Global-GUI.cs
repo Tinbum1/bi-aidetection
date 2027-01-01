@@ -829,6 +829,12 @@ namespace AITool
 
         public static void SaveWindowState(Form Frm)
         {
+            //Running as a Windows service (patch 44): its window is never seen, so don't save its size, position,
+            //dividers, tabs or list columns: they'd overwrite the ones from when AITool's window was last open, so
+            //the window wouldn't open as you left it after stopping the service.
+            if (Global.IsService)
+                return;
+
 
 
             try

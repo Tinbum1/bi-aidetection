@@ -676,6 +676,8 @@ e.g. by Telegram), Windows starts it again.
 A service has no window, so while it runs AITool doesn't ask
 anything: an update it finds, or a repaired Min/Max limit, goes in
 the Log instead. See History and cameras on the phone page.
+It doesn't save its (unseen) window's size, position or History
+columns either, so AITool's window opens as you left it.
 Only one AITool can run, so opening AITool while the service runs
 asks: Yes: stop the service and open AITool here, or No: leave the
 service running.
