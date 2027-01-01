@@ -128,9 +128,10 @@
 
 <p><b>AITool sorts the real alerts from the false ones.</b> Each time Blue Iris sees movement, it saves a picture. AITool sends that picture to an AI (artificial intelligence) server, which says what's in it: "a person, 87% sure, here", "a car, 92% sure, there". AITool then checks that against your rules for that camera: which objects matter, how sure the AI must be, how big the object should be, and which parts of the picture to ignore. Then it acts:</p>
 <ul>
-  <li><b>Something that matters:</b> AITool tells Blue Iris to keep the alert (and record, if you like), and can send the picture to your phone (Telegram, Pushover), to your home automation (MQTT), play a sound, run a program or copy the picture somewhere.</li>
-  <li><b>Nothing that matters:</b> AITool tells Blue Iris to cancel the alert, so you're not disturbed.</li>
+  <li><b>Something that matters:</b> AITool can tell Blue Iris to keep the alert (and record, if you like), and can send the picture to your phone (Telegram, Pushover), to your home automation (MQTT), play a sound, run a program or copy the picture somewhere.</li>
+  <li><b>Nothing that matters:</b> AITool can tell Blue Iris to cancel the alert, so you're not disturbed.</li>
 </ul>
+<p>(Telling Blue Iris is done by the camera's Trigger and Cancel URLs, which you switch on during <a href="#setup-cameras">set-up</a>.)</p>
 <p>Everything it decides is kept in <b>History</b>, with the objects drawn on each picture, so you can always see why it did what it did, and fine-tune it.</p>
 
 <div class="box tip"><b>New to AITool?</b>Read <a href="#how">How AITool works</a>, then follow <a href="#setup">First-time set-up</a> from start to finish. The rest of this Help is a reference to dip into.</div>
@@ -182,12 +183,12 @@
       <li>Is it inside a <a href="#cam-masks">mask</a>: the camera's image mask, that object's own mask, a static mask, or a dynamic mask (something that hasn't moved, like a parked car)?</li>
     </ul>
     Optionally, a <a href="#servers">refinement server</a> is asked for a second opinion (for example reading a number plate or recognising a face).</li>
-  <li><b>If at least one object passes</b>, the picture is <b>relevant</b>: AITool runs the camera's <a href="#cam-actions">Actions</a>, such as telling Blue Iris to confirm the alert, and sending the picture to Telegram.</li>
-  <li><b>If nothing passes</b>, the picture is <b>false</b> (or "irrelevant"): AITool runs the Cancel actions, normally telling Blue Iris to cancel the alert.</li>
+  <li><b>If at least one object passes</b>, the picture is <b>relevant</b>: AITool runs the camera's <a href="#cam-actions">Actions</a> that are ticked, such as telling Blue Iris to confirm the alert (Trigger URL) and sending the picture to Telegram.</li>
+  <li><b>If nothing passes</b>, the picture is <b>false</b> (or "irrelevant"): AITool runs the Cancel actions that are ticked, normally telling Blue Iris to cancel the alert (Cancel URL).</li>
   <li><b>The result goes into History</b> (and, if you like, one line per picture in the Log), so you can see what was found and why it was kept or turned down.</li>
 </ol>
 
-<div class="box note"><b>AITool doesn't record video.</b>Blue Iris does all the recording. AITool decides whether each alert is worth keeping, and tells Blue Iris (and you).</div>
+<div class="box note"><b>AITool doesn't record video.</b>Blue Iris does all the recording. AITool decides whether each alert is worth keeping, and tells you (Telegram, Pushover...) and Blue Iris. It tells Blue Iris by calling its web server: the camera's <span class="ui">Trigger URL(s)</span> confirm the alert (and trigger the camera), and its <span class="ui">Cancel URL(s)</span> cancel it. Both are filled in for new cameras, but <b>only used once you tick them</b> in the camera's <a href="#cam-actions">Actions</a>. Until then, AITool keeps History and sends your other alerts, but Blue Iris isn't told anything.</div>
 
 <h3 id="how-words">Words used in this Help</h3>
 <table>
@@ -271,7 +272,7 @@
       <li><span class="ui">Enable AI Detection for this camera</span> is ticked.</li>
     </ul></li>
   <li><span class="ui">Relevant Objects &gt; Settings</span>: tick the objects that matter on this camera (e.g. Person, Car) and untick the rest. See <a href="#cam-objects">Relevant Objects</a>.</li>
-  <li><span class="ui">Actions &gt; Settings</span>: the <span class="ui">Trigger URL(s)</span> and <span class="ui">Cancel URL(s)</span> are filled in for Blue Iris already. Tick Telegram or Pushover if you want pictures sent. See <a href="#cam-actions">Actions</a>.</li>
+  <li><span class="ui">Actions &gt; Settings</span>: <b>tick</b> <span class="ui">Trigger URL(s)</span> and <span class="ui">Cancel URL(s)</span>, so AITool tells Blue Iris to confirm or cancel each alert. Their addresses are filled in for Blue Iris already, but they're unticked on a new camera, so without this Blue Iris is never told. Tick Telegram or Pushover too if you want pictures sent. See <a href="#cam-actions">Actions</a>.</li>
   <li>Click <span class="ui">Save</span>. (While a camera has unsaved changes, the button says <span class="ui">Save *</span>.)</li>
 </ol>
 
@@ -431,8 +432,8 @@
 <p><span class="ui">Actions &gt; Settings</span> opens the Camera Actions window: what happens when a picture is relevant (and when it isn't). Many sections have their own <span class="ui">Triggering Objects</span>, to act only for some objects (e.g. Telegram only for people).</p>
 <table>
   <tr><th>Setting</th><th>What it does</th></tr>
-  <tr><td>Trigger URL(s)</td><td>Web addresses called for a relevant picture, one per line. The default tells Blue Iris to trigger the camera and confirm the alert, with the detections as its memo:<br><code>[BlueIrisURL]/admin?camera=[camera]&amp;trigger&amp;user=[Username]&amp;pw=[Password]&amp;flagalert=2&amp;memo=[summary]&amp;jpeg=[ImagePathEscaped]</code></td></tr>
-  <tr><td>Cancel URL(s)</td><td>Called for a false picture (and at the end of an event; see Action Cancel Seconds). The default cancels the alert in Blue Iris, unless it was already confirmed:<br><code>[BlueIrisURL]/admin?&amp;camera=[camera]&amp;user=[Username]&amp;pw=[Password]&amp;flagalert=0&amp;memo=(Canceled)</code></td></tr>
+  <tr><td>Trigger URL(s)</td><td>Tick it to use it (it's unticked on a new camera). Web addresses called for a relevant picture, one per line. The default tells Blue Iris to trigger the camera and confirm the alert, with the detections as its memo:<br><code>[BlueIrisURL]/admin?camera=[camera]&amp;trigger&amp;user=[Username]&amp;pw=[Password]&amp;flagalert=2&amp;memo=[summary]&amp;jpeg=[ImagePathEscaped]</code></td></tr>
+  <tr><td>Cancel URL(s)</td><td>Tick it to use it (it's unticked on a new camera). Called for a false picture (and at the end of an event; see Action Cancel Seconds). The default cancels the alert in Blue Iris, unless it was already confirmed:<br><code>[BlueIrisURL]/admin?&amp;camera=[camera]&amp;user=[Username]&amp;pw=[Password]&amp;flagalert=0&amp;memo=(Canceled)</code></td></tr>
   <tr><td>Cooldown Seconds</td><td>After an alert, don't run the actions again for this long (one alert per event).</td></tr>
   <tr><td>Action Cancel Seconds</td><td>The Cancel actions also mark the <i>end</i> of an event: after a relevant picture, they run this many seconds after the last relevant one (each new one restarts the wait). Handy for an MQTT "off" message. A false picture runs them straight away. This one setting applies to all cameras.</td></tr>
   <tr><td>Send alert images to Telegram</td><td>Send the picture to your Telegram chat, with a caption. A camera can use its own chat (Telegram Chat ID Override).</td></tr>
@@ -635,6 +636,7 @@
 
 <h4>Alerts aren't confirmed or cancelled in Blue Iris</h4>
 <ul>
+  <li>Check <span class="ui">Trigger URL(s)</span> and <span class="ui">Cancel URL(s)</span> are ticked in the camera's Actions.</li>
   <li>Check the BlueIris Server Name, and that the address shown underneath is right.</li>
   <li>Check the Default Credentials are a Blue Iris user with administrator rights.</li>
   <li>Check the camera's BI Camera Name matches Blue Iris's short name.</li>
