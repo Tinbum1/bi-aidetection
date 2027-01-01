@@ -4,7 +4,9 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 
 ## Latest changes
 
-- **Run AITool as a Windows service (patch 44):** Other settings > Windows service > Install... runs AITool in the background like Blue Iris's service: it starts with Windows before anyone logs in and keeps going when you log off. Opening AITool while the service runs offers to stop the service (and to start it again when you close AITool). See History and cameras on the phone page while it runs as a service.
+- **Run AITool as a Windows service (patch 44):** Other settings > Windows service > Install... runs AITool in the background like Blue Iris's service: it starts with Windows before anyone logs in and keeps going when you log off. Opening AITool while the service runs offers to stop the service (and to start it again when you close AITool). An existing AITool service made with NSSM is recognised, whatever it's called, and Switch... changes it to AITool's own, keeping its account.
+- **Help (patch 45):** a Help like Blue Iris's, with AITool's history, how it works, first-time set-up and every setting in full. Open it with the Help button (Settings tab), the tray menu or F1; the installer can open it at the end (ticked the first time, then remembered).
+- **Update message covers missed releases (patch 41):** if you skipped some updates, the update message lists what's new in each release since your version, not just the newest.
 
 ## All changes
 
@@ -599,9 +601,11 @@ installed.
 If AITool is still the older version (for example the installer was
 cancelled), it says so and opens your Downloads folder with the
 installer selected.
-The message also lists what's new in that release (the "What's new"
-part of its release page, as plain text; a long list is cut short
-with "and N more: see the release page").
+The message also lists what's new (the "What's new" part of the
+release pages, as plain text). If you've missed some releases, it
+lists what's new in each of them since your version, newest first,
+under its number ("In 3.19:", "In 3.18:"...). A long list is cut
+short with a note of what's left out ("see the release pages").
 
 ### Patch 42: History fills the window
 
@@ -666,10 +670,37 @@ service running. When you then close AITool, it offers to start
 the service again. (If AITool was started at log in by Start with
 Windows, it just doesn't open; Install turns Start with Windows
 off.) Remove... takes the service away again.
-The installer stops the service while it updates AITool and starts
-it again afterwards; uninstalling AITool removes the service.
-The service runs as Windows' own System account, so it can't see
-mapped network drives: give network folders as \\computer\share.
+The installer stops any AITool service (AITool's own or e.g. NSSM's)
+while it updates AITool and starts it again afterwards; uninstalling
+AITool removes AITool's own service.
+A new service runs as Windows' own System account, so it can't see
+mapped network drives: give network folders as \\computer\share
+(or set your own account in Services > AITool > Log On).
+Already run AITool as a service another way (e.g. with NSSM)? It's
+found whatever it's called (any service that runs AITool.exe). The
+row then says "set up with nssm.exe" and Install... becomes
+Switch...: it changes that service to AITool's own, keeping the
+account it logs on as (and its saved password); NSSM isn't deleted.
+Until you switch, the NSSM service still works: AITool notices it's
+been started by a service and doesn't ask anything, and opening
+AITool while it runs offers to stop it, as above.
+
+### Patch 45: Help
+
+AITool has a Help, like Blue Iris's: a short history of AITool, how
+it works, first-time set-up (an AI server, Blue Iris, AITool's
+Settings tab, your cameras, testing), and every screen and setting
+in full (History, Cameras, Relevant Objects, masks, actions and
+their variables, AI servers, Other settings, the phone page, the
+Windows service, Size Learning and the scripts, updates, files and
+folders), with tips and troubleshooting. It's one web page,
+Help\AITool-Help.html in AITool's folder, with a contents list down
+the side; it opens in your web browser and can be printed.
+Open it with the new Help button at the bottom of the Settings tab
+(between Other settings and Save), Help in the tray icon's menu, or
+F1. The installer's last page has "Open the AITool Help" next to
+starting AITool: ticked the first time, then as you left it at your
+last install.
 
 ### Optional extras (not in the releases)
 

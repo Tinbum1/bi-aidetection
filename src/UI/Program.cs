@@ -25,7 +25,13 @@ namespace AITool
             //---- Windows service (patch 44) ----
             //Started by Windows as the service ("--service"): no window and no questions (see WindowsService.cs).
             bool serviceMode = Array.Exists(Environment.GetCommandLineArgs(), a => a.Equals("--service", StringComparison.OrdinalIgnoreCase));
-            if (serviceMode)
+            //Started by a service some other way (e.g. NSSM runs AITool.exe itself): services run in Windows'
+            //"session 0", with no desktop. AITool must not ask anything there (no one can answer), but NSSM does
+            //the service's work, so it runs as usual otherwise.
+            bool inServiceSession = false;
+            try { inServiceSession = Process.GetCurrentProcess().SessionId == 0; } catch { }
+
+            if (serviceMode || inServiceSession)
             {
                 Global.IsService = true;
                 //services start in C:\Windows\System32: work from AITool's own folder, as when it's opened normally

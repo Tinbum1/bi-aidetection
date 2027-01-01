@@ -293,6 +293,49 @@ namespace AITool
             }
         }
 
+        //What's new in every release newer than 'installed' (for someone who missed a few updates), newest first,
+        //each under its version ("In 3.19:"). Falls back to just 'latest' if the list of releases can't be read.
+        //A long list is cut short, with a note of how many earlier releases aren't shown.
+        public static async Task<string> WhatsNewSinceAsync(System.Version installed, Release latest, int maxChars = 1800)
+        {
+            try
+            {
+                GitHubClient gh = new GitHubClient(new ProductHeaderValue("AITOOL-PATCHED"));
+                IReadOnlyList<Release> all = await gh.Repository.Release.GetAll(ForkOwner, ForkRepo, new ApiOptions { PageSize = 30, PageCount = 1 });
+                List<(Release rel, System.Version ver)> newer = all
+                    .Where(r => !r.Draft && r.PublishedAt.HasValue)
+                    .Select(r => (rel: r, ver: ReleaseVersion(r)))
+                    .Where(x => x.ver != null && x.ver > installed)
+                    .OrderByDescending(x => x.ver)
+                    .ToList();
+
+                if (newer.Count <= 1)
+                    return WhatsNew(newer.Count == 1 ? newer[0].rel : latest, maxChars);
+
+                string ret = "";
+                for (int i = 0; i < newer.Count; i++)
+                {
+                    int room = maxChars - ret.Length;
+                    if (ret.Length > 0 && room < 250)
+                    {
+                        int left = newer.Count - i;
+                        ret += $"\r\n\r\n(and the changes in {left} earlier release{(left == 1 ? "" : "s")}: see the release pages)";
+                        break;
+                    }
+                    string part = WhatsNew(newer[i].rel, Math.Max(250, room));
+                    if (string.IsNullOrEmpty(part))
+                        continue;
+                    ret += (ret.Length > 0 ? "\r\n\r\n" : "") + $"In {newer[i].ver.Major}.{newer[i].ver.Minor}:\r\n" + part;
+                }
+                return ret;
+            }
+            catch (Exception ex)
+            {
+                AITOOL.Log($"Debug: Update check: couldn't read the earlier releases' changes: {ex.Msg()}");
+                return WhatsNew(latest, maxChars);
+            }
+        }
+
         public static async Task<(Release release, System.Version version)> GetLatestReleaseAsync()
         {
             GitHubClient gh = new GitHubClient(new ProductHeaderValue("AITOOL-PATCHED"));

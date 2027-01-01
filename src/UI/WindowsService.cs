@@ -18,7 +18,67 @@ namespace AITool
     //This talks to Windows' Service Control Manager directly (advapi32), so no extra package is needed.
     public static class WindowsService
     {
-        public const string Name = "AITool";
+        //The service's name: normally "AITool", but an AITool service someone made another way (e.g. with NSSM) may
+        //have any name, so the first service found that runs AITool.exe is used (see FindExisting)
+        public const string DefaultName = "AITool";
+        private static string _name = null;
+        public static string Name
+        {
+            get
+            {
+                if (_name == null)
+                    _name = FindExisting() ?? DefaultName;
+                return _name;
+            }
+        }
+
+        //Looks again (after installing or removing)
+        public static void Refresh() => _name = null;
+
+        //A service that runs AITool.exe: directly (ImagePath), or through a helper such as NSSM or srvany (which keep
+        //the program they run in the service's Parameters\Application). "AITool" itself is preferred if it's one.
+        private static string FindExisting()
+        {
+            try
+            {
+                string exe = System.IO.Path.GetFileName(Environment.ProcessPath ?? "AITool.exe");
+                if (string.IsNullOrEmpty(exe))
+                    exe = "AITool.exe";
+                using Microsoft.Win32.RegistryKey services = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services", false);
+                if (services == null)
+                    return null;
+                string found = null;
+                foreach (string svc in services.GetSubKeyNames())
+                {
+                    try
+                    {
+                        using Microsoft.Win32.RegistryKey k = services.OpenSubKey(svc, false);
+                        string image = k?.GetValue("ImagePath", "", Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames)?.ToString() ?? "";
+                        if (image.Length == 0)
+                            continue;
+                        bool runsAITool = image.IndexOf(exe, StringComparison.OrdinalIgnoreCase) >= 0;
+                        if (!runsAITool)
+                        {
+                            using Microsoft.Win32.RegistryKey prm = k.OpenSubKey("Parameters", false);
+                            string app = prm?.GetValue("Application", "")?.ToString() ?? "";
+                            runsAITool = app.IndexOf(exe, StringComparison.OrdinalIgnoreCase) >= 0;
+                        }
+                        if (!runsAITool)
+                            continue;
+                        if (svc.Equals(DefaultName, StringComparison.OrdinalIgnoreCase))
+                            return svc;
+                        if (found == null)
+                            found = svc;
+                    }
+                    catch { }
+                }
+                return found;
+            }
+            catch
+            {
+                return null;
+            }
+        }
         public const string DisplayName = "AITool";
         public const string Description = "AITool (AI detection for Blue Iris). Runs in the background; open AITool to see its window.";
 
@@ -240,20 +300,72 @@ namespace AITool
             }
         }
 
+        //The service's settings in the registry (readable without admin rights)
+        private static string ServiceKey => @"SYSTEM\CurrentControlSet\Services\" + Name;
+
+        private static string ReadServiceValue(string value)
+        {
+            try
+            {
+                using Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(ServiceKey, false);
+                return k?.GetValue(value, "", Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames)?.ToString() ?? "";
+            }
+            catch
+            {
+                return "";
+            }
+        }
+
+        //What the service runs (e.g. "C:\AI Tool\AITool.exe" --service, or nssm.exe for a service made with NSSM)
+        public static string ProgramPath => ReadServiceValue("ImagePath");
+
+        //The account it logs on as (LocalSystem, or e.g. .\Nick Kay)
+        public static string Account => ReadServiceValue("ObjectName");
+
+        //True when the service is AITool's own (this AITool.exe with --service), not e.g. one made with NSSM
+        public static bool IsOurs
+        {
+            get
+            {
+                string p = ProgramPath;
+                string me = Environment.ProcessPath ?? "";
+                return p.IndexOf("--service", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                       (me.Length == 0 || p.IndexOf(me, StringComparison.OrdinalIgnoreCase) >= 0);
+            }
+        }
+
+        //The program file the service runs, for messages ("nssm.exe", "AITool.exe")
+        public static string ProgramName
+        {
+            get
+            {
+                string p = ProgramPath.Trim();
+                string exe = p.StartsWith("\"") ? p.Substring(1).Split('"')[0] : p.Split(' ')[0];
+                try { return System.IO.Path.GetFileName(exe); } catch { return exe; }
+            }
+        }
+
         public static bool IsInstalled => GetState() != NotInstalled;
         public static bool IsRunning { get { int s = GetState(); return s == Running || s == StartPending || s == ContinuePending; } }
 
         public static string StateText()
         {
+            string s;
             switch (GetState())
             {
                 case NotInstalled: return "not installed";
-                case Stopped: return "installed, stopped (it starts with Windows)";
-                case Running: return "running";
-                case StartPending: return "starting";
-                case StopPending: return "stopping";
-                default: return "installed";
+                case Stopped: s = "installed, stopped (it starts with Windows)"; break;
+                case Running: s = "running"; break;
+                case StartPending: s = "starting"; break;
+                case StopPending: s = "stopping"; break;
+                default: s = "installed"; break;
             }
+            //an AITool service made another way (e.g. with NSSM), maybe with another name
+            if (!IsOurs)
+                s += $", set up with {ProgramName}";
+            if (!Name.Equals(DefaultName, StringComparison.OrdinalIgnoreCase))
+                s += $" (called '{Name}')";
+            return s;
         }
 
         //Waits up to 'ms' for the service to reach 'state'
@@ -305,14 +417,25 @@ namespace AITool
 
         //Installs the service (starts automatically with Windows, a little after it boots; restarts if AITool stops
         //unexpectedly). If startAfterPid is given, the service starts once that process (this AITool) has closed.
+        //An existing service called AITool (e.g. one made with NSSM) is switched over to AITool's own: it keeps the
+        //account it logs on as (and that account's saved password), and NSSM's settings for it are removed.
         public static bool Install(string exePath, int startAfterPid = 0)
         {
             string bin = "\"" + exePath + "\" --service";
+            string key = "HKLM:\\" + ServiceKey;
             string script =
-                $"if (-not (Get-Service -Name {Q(Name)} -ErrorAction SilentlyContinue)) {{ New-Service -Name {Q(Name)} -BinaryPathName {Q(bin)} -DisplayName {Q(DisplayName)} -Description {Q(Description)} -StartupType Automatic | Out-Null }}\r\n" +
-                $"sc.exe config {Name} start= delayed-auto | Out-Null\r\n" +
-                $"sc.exe failure {Name} reset= 86400 actions= restart/10000/restart/10000/restart/60000 | Out-Null\r\n" +
-                $"sc.exe failureflag {Name} 1 | Out-Null\r\n" +
+                $"if (Get-Service -Name {Q(Name)} -ErrorAction SilentlyContinue) {{\r\n" +
+                $"  Stop-Service -Name {Q(Name)} -Force -ErrorAction SilentlyContinue\r\n" +
+                $"  Set-ItemProperty -Path {Q(key)} -Name ImagePath -Value {Q(bin)}\r\n" +
+                $"  Set-ItemProperty -Path {Q(key)} -Name DisplayName -Value {Q(DisplayName)}\r\n" +
+                $"  Set-ItemProperty -Path {Q(key)} -Name Description -Value {Q(Description)}\r\n" +
+                $"  Remove-Item -Path {Q(key + "\\Parameters")} -Recurse -Force -ErrorAction SilentlyContinue\r\n" +
+                $"}} else {{\r\n" +
+                $"  New-Service -Name {Q(Name)} -BinaryPathName {Q(bin)} -DisplayName {Q(DisplayName)} -Description {Q(Description)} -StartupType Automatic | Out-Null\r\n" +
+                $"}}\r\n" +
+                $"sc.exe config {Q(Name)} start= delayed-auto | Out-Null\r\n" +
+                $"sc.exe failure {Q(Name)} reset= 86400 actions= restart/10000/restart/10000/restart/60000 | Out-Null\r\n" +
+                $"sc.exe failureflag {Q(Name)} 1 | Out-Null\r\n" +
                 (startAfterPid > 0 ? $"Wait-Process -Id {startAfterPid} -Timeout 120 -ErrorAction SilentlyContinue\r\nStart-Sleep -Seconds 2\r\n" : "") +
                 (startAfterPid > 0 ? $"Start-Service -Name {Q(Name)}\r\n" : "");
             Log($"Installing AITool as a Windows service ('{bin}')...");
@@ -323,7 +446,7 @@ namespace AITool
         {
             string script =
                 $"Stop-Service -Name {Q(Name)} -Force -ErrorAction SilentlyContinue\r\n" +
-                $"sc.exe delete {Name} | Out-Null\r\n";
+                $"sc.exe delete {Q(Name)} | Out-Null\r\n";
             Log("Removing the AITool Windows service...");
             return RunElevated(script, true);
         }

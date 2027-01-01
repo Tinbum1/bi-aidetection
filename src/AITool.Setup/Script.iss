@@ -70,11 +70,12 @@ Name: "startmenu"; Description: "Create a Start Menu entry"; Components: full
 Name: "scriptshortcuts"; Description: "Desktop shortcuts for the AITool scripts (size report, alert confidence, alert report)"; Flags: unchecked
 [Run]
 Filename: "{app}\AITOOL.exe"; Flags: nowait postinstall skipifsilent; Check: ServiceWasNotRunning
+//the Help: ticked to start with; the choice is remembered for the next install (see [Code])
+Filename: "{app}\Help\AITool-Help.html"; Description: "Open the AITool Help"; Flags: nowait postinstall shellexec skipifsilent
 
 [UninstallRun]
-//AITool's Windows service (if it was installed): stopped and removed with AITool
-Filename: "{sys}\net.exe"; Parameters: "stop AITool"; Flags: runhidden; RunOnceId: "StopAIToolService"
-Filename: "{sys}\sc.exe"; Parameters: "delete AITool"; Flags: runhidden; RunOnceId: "DeleteAIToolService"
+//AITool's own Windows service (if it was installed, whatever it's called): stopped and removed with AITool
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Command ""Get-CimInstance Win32_Service | Where-Object {{ $_.PathName -like '*AITool.exe*--service*' } | ForEach-Object {{ Stop-Service -Name $_.Name -Force -ErrorAction SilentlyContinue; sc.exe delete $_.Name }"""; Flags: runhidden; RunOnceId: "RemoveAIToolService"
 
 [Files]
 //Source: "Script.iss"; DestDir: "{app}"
@@ -88,18 +89,26 @@ Name: "{userdesktop}\AITool alert report"; Filename: "{sys}\WindowsPowerShell\v1
 
 [Code]
 
-// AITool running as a Windows service (set up in Other settings): stop it so its files can be replaced,
-// and start it again when the install has finished (instead of opening AITool's window).
+// AITool running as a Windows service (AITool's own, or one made with e.g. NSSM, whatever it's called): stop it
+// so its files can be replaced, and start it again when the install has finished (instead of opening AITool).
 var
   ServiceWasRunning: Boolean;
+  ServiceNamesFile: String;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   rc: Integer;
+  names: AnsiString;
 begin
   ServiceWasRunning := False;
-  //"net stop" returns 0 only if the service was running and has now stopped
-  if Exec(ExpandConstant('{sys}\net.exe'), 'stop AITool', '', SW_HIDE, ewWaitUntilTerminated, rc) and (rc = 0) then begin
+  ServiceNamesFile := ExpandConstant('{tmp}\aitool-services.txt');
+  //running services that run AITool.exe (directly, or through NSSM / srvany's Parameters\Application):
+  //stop them and write their names to a file
+  Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -ExecutionPolicy Bypass -Command "$s = @(Get-CimInstance Win32_Service | Where-Object { $_.State -eq ''Running'' -and ($_.PathName -like ''*AITool.exe*'' -or ((Get-ItemProperty (''HKLM:\SYSTEM\CurrentControlSet\Services\'' + $_.Name + ''\Parameters'') -ErrorAction SilentlyContinue).Application -like ''*AITool.exe*'')) }); ' +
+    '$s | ForEach-Object { Stop-Service -Name $_.Name -Force -ErrorAction SilentlyContinue }; ($s | ForEach-Object { $_.Name }) -join '','' | Set-Content -Path ''' + ServiceNamesFile + ''' -Encoding ASCII"',
+    '', SW_HIDE, ewWaitUntilTerminated, rc);
+  if LoadStringFromFile(ServiceNamesFile, names) and (Trim(String(names)) <> '') then begin
     ServiceWasRunning := True;
     Sleep(3000);   //let AITool finish closing
   end;
@@ -111,12 +120,45 @@ var
   rc: Integer;
 begin
   if (CurStep = ssPostInstall) and ServiceWasRunning then
-    Exec(ExpandConstant('{sys}\net.exe'), 'start AITool', '', SW_HIDE, ewNoWait, rc);
+    Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+      '-NoProfile -ExecutionPolicy Bypass -Command "(Get-Content -Path ''' + ServiceNamesFile + ''') -split '','' | Where-Object { $_ } | ForEach-Object { Start-Service -Name $_ }"',
+      '', SW_HIDE, ewNoWait, rc);
 end;
 
 function ServiceWasNotRunning(): Boolean;
 begin
   Result := not ServiceWasRunning;
+end;
+
+// "Open the AITool Help" on the last page: ticked the first time, then as it was left at the last install
+const
+  HelpRunCaption = 'Open the AITool Help';
+  SetupKey = 'Software\AITool\Setup';
+
+procedure CurPageChanged(CurPageID: Integer);
+var
+  i: Integer;
+  v: String;
+begin
+  if CurPageID = wpFinished then
+    for i := 0 to WizardForm.RunList.Items.Count - 1 do
+      if (WizardForm.RunList.ItemCaption[i] = HelpRunCaption) and RegQueryStringValue(HKCU, SetupKey, 'OpenHelp', v) then
+        WizardForm.RunList.Checked[i] := (v <> '0');
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  i: Integer;
+begin
+  Result := True;
+  if CurPageID = wpFinished then
+    for i := 0 to WizardForm.RunList.Items.Count - 1 do
+      if WizardForm.RunList.ItemCaption[i] = HelpRunCaption then begin
+        if WizardForm.RunList.Checked[i] then
+          RegWriteStringValue(HKCU, SetupKey, 'OpenHelp', '1')
+        else
+          RegWriteStringValue(HKCU, SetupKey, 'OpenHelp', '0');
+      end;
 end;
 
 // Place your code here...   

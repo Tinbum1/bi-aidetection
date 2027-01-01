@@ -164,6 +164,10 @@
         <None Update="Scripts\**">
           <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
+        <!-- the Help (Help\AITool-Help.html): copied to the program's Help folder -->
+        <None Update="Help\**">
+          <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
     </ItemGroup>
     <PropertyGroup>
         <PostBuildEvent>CALL "$(SolutionDir)AITool.Setup\BUILD.bat"

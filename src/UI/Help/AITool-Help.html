@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AITool Help</title>
+<style>
+  :root {
+    --ink: #1d2330; --muted: #5b6475; --line: #dde2ea; --bg: #ffffff; --side: #f4f6f9;
+    --accent: #1f6feb; --note: #fff8e1; --noteline: #f0c36d; --tip: #e8f5e9; --tipline: #7cc47f;
+    --warn: #fdecea; --warnline: #e57373; --code: #f1f3f6;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 16px/1.6 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--ink); background: var(--bg); }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .layout { display: grid; grid-template-columns: 290px 1fr; min-height: 100vh; }
+  nav { background: var(--side); border-right: 1px solid var(--line); padding: 20px 18px 40px; position: sticky; top: 0; height: 100vh; overflow-y: auto; font-size: 14.5px; }
+  nav .brand { font-weight: 700; font-size: 20px; margin-bottom: 2px; }
+  nav .sub { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
+  nav ol { list-style: none; padding-left: 0; margin: 0; }
+  nav ol ol { padding-left: 14px; margin: 2px 0 6px; }
+  nav li { margin: 3px 0; }
+  nav a { color: var(--ink); }
+  nav a:hover { color: var(--accent); }
+  nav > ol > li > a { font-weight: 600; }
+  main { padding: 34px 48px 80px; max-width: 980px; }
+  h1 { font-size: 34px; margin: 0 0 4px; }
+  h2 { font-size: 26px; margin: 48px 0 10px; padding-top: 14px; border-top: 2px solid var(--line); }
+  h3 { font-size: 20px; margin: 30px 0 8px; }
+  h4 { font-size: 17px; margin: 22px 0 6px; }
+  p, li { max-width: 78ch; }
+  .lead { font-size: 18px; color: var(--muted); margin-top: 0; }
+  .box { border-left: 4px solid; border-radius: 6px; padding: 10px 14px; margin: 14px 0; max-width: 80ch; }
+  .note { background: var(--note); border-color: var(--noteline); }
+  .tip { background: var(--tip); border-color: var(--tipline); }
+  .warn { background: var(--warn); border-color: var(--warnline); }
+  .box b:first-child { display: block; margin-bottom: 2px; }
+  code, kbd { font-family: Consolas, "Cascadia Mono", monospace; font-size: 14px; background: var(--code); border-radius: 4px; padding: 1px 5px; }
+  kbd { border: 1px solid var(--line); }
+  pre { background: var(--code); border-radius: 6px; padding: 10px 14px; overflow-x: auto; font-size: 14px; max-width: 80ch; }
+  .ui { font-weight: 600; }
+  table { border-collapse: collapse; margin: 12px 0 18px; width: 100%; max-width: 880px; font-size: 15px; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; vertical-align: top; text-align: left; }
+  th { background: var(--side); }
+  ol.steps > li { margin-bottom: 8px; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0 18px; }
+  .flow span.step { background: var(--side); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 14.5px; }
+  .flow span.arrow { color: var(--muted); }
+  .top { font-size: 13px; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 60px; border-top: 1px solid var(--line); padding-top: 12px; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); } main { padding: 22px 18px 60px; } }
+  @media print { nav { display: none; } .layout { display: block; } main { max-width: none; padding: 0; } h2 { page-break-before: always; border-top: 0; } a { color: var(--ink); } }
+</style>
+</head>
+<body>
+<div class="layout">
+
+<nav aria-label="Contents">
+  <div class="brand">AITool Help</div>
+  <div class="sub">AI detection for Blue Iris &middot; version 3</div>
+  <ol>
+    <li><a href="#welcome">1. Welcome</a></li>
+    <li><a href="#history">2. A short history</a></li>
+    <li><a href="#how">3. How AITool works</a>
+      <ol>
+        <li><a href="#how-flow">The journey of a picture</a></li>
+        <li><a href="#how-words">Words used in this Help</a></li>
+      </ol></li>
+    <li><a href="#before">4. Before you start</a></li>
+    <li><a href="#install">5. Installing and updating</a></li>
+    <li><a href="#setup">6. First-time set-up</a>
+      <ol>
+        <li><a href="#setup-ai">Step 1: An AI server</a></li>
+        <li><a href="#setup-bi">Step 2: Blue Iris</a></li>
+        <li><a href="#setup-settings">Step 3: AITool's Settings tab</a></li>
+        <li><a href="#setup-cameras">Step 4: Your cameras</a></li>
+        <li><a href="#setup-test">Step 5: Test it</a></li>
+        <li><a href="#setup-next">Then what?</a></li>
+      </ol></li>
+    <li><a href="#window">7. The AITool window</a>
+      <ol>
+        <li><a href="#tab-overview">Overview</a></li>
+        <li><a href="#tab-stats">Stats</a></li>
+        <li><a href="#tab-history">History</a></li>
+        <li><a href="#tab-cameras">Cameras</a></li>
+        <li><a href="#tab-settings">Settings</a></li>
+        <li><a href="#tab-log">Log (and DeepStack)</a></li>
+      </ol></li>
+    <li><a href="#cameras">8. Camera settings in full</a>
+      <ol>
+        <li><a href="#cam-basics">Name, folder and file name</a></li>
+        <li><a href="#cam-objects">Relevant Objects</a></li>
+        <li><a href="#cam-limits">Prediction Tolerances</a></li>
+        <li><a href="#cam-masks">Masks</a></li>
+        <li><a href="#cam-actions">Actions</a></li>
+        <li><a href="#cam-variables">Variables</a></li>
+        <li><a href="#cam-pause">Pausing</a></li>
+      </ol></li>
+    <li><a href="#servers">9. AI servers in full</a></li>
+    <li><a href="#other">10. Other settings</a></li>
+    <li><a href="#phone">11. The phone page</a></li>
+    <li><a href="#service">12. Running as a Windows service</a></li>
+    <li><a href="#tools">13. Tuning tools</a>
+      <ol>
+        <li><a href="#tools-learning">Size Learning</a></li>
+        <li><a href="#tools-scripts">The scripts</a></li>
+        <li><a href="#tools-marking">Marking wrong alerts</a></li>
+      </ol></li>
+    <li><a href="#updates">14. Updates</a></li>
+    <li><a href="#files">15. Files and folders</a></li>
+    <li><a href="#tips">16. Getting good results</a></li>
+    <li><a href="#trouble">17. Troubleshooting</a></li>
+    <li><a href="#links">18. More help</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<h1 id="top">AITool Help</h1>
+<p class="lead">AI detection for Blue Iris: fewer false alerts, and alerts only for what matters to you.</p>
+
+<!-- ============================================================ -->
+<h2 id="welcome">1. Welcome</h2>
+
+<p>Blue Iris is very good at spotting <em>movement</em>. But movement isn't always interesting: rain, snow, spiders' webs, moving shadows, headlights, trees in the wind and insects all move. Left to itself, a camera that alerts on movement soon alerts all the time, and the alerts that matter get lost.</p>
+
+<p><b>AITool sorts the real alerts from the false ones.</b> Each time Blue Iris sees movement, it saves a picture. AITool sends that picture to an AI (artificial intelligence) server, which says what's in it: "a person, 87% sure, here", "a car, 92% sure, there". AITool then checks that against your rules for that camera: which objects matter, how sure the AI must be, how big the object should be, and which parts of the picture to ignore. Then it acts:</p>
+<ul>
+  <li><b>Something that matters:</b> AITool tells Blue Iris to keep the alert (and record, if you like), and can send the picture to your phone (Telegram, Pushover), to your home automation (MQTT), play a sound, run a program or copy the picture somewhere.</li>
+  <li><b>Nothing that matters:</b> AITool tells Blue Iris to cancel the alert, so you're not disturbed.</li>
+</ul>
+<p>Everything it decides is kept in <b>History</b>, with the objects drawn on each picture, so you can always see why it did what it did, and fine-tune it.</p>
+
+<div class="box tip"><b>New to AITool?</b>Read <a href="#how">How AITool works</a>, then follow <a href="#setup">First-time set-up</a> from start to finish. The rest of this Help is a reference to dip into.</div>
+
+<!-- ============================================================ -->
+<h2 id="history">2. A short history</h2>
+
+<p><b>The beginning (2019).</b> AITool (first written "AI Tool") was created by <b>GentlePumpkin</b> and shared free with the Blue Iris community on the IP Cam Talk forum, in the thread <i>"Free AI Person Detection for Blue Iris"</i>. It used <b>DeepStack</b> (from DeepQuest AI), a free AI server you could run on your own PC, to check Blue Iris's motion pictures for people. It was one of the first ways home users could add AI to Blue Iris, and it became very popular.</p>
+
+<p><b>The VorlonCD years (2020 onwards).</b> When GentlePumpkin stepped back, <b>VorlonCD</b> (Chris Dodge) and many other contributors carried it on in the "VorlonCD fork" on GitHub (<code>VorlonCD/bi-aidetection</code>). It grew a great deal: more than one AI server at once, refinement servers (for faces and number plates), dynamic and static masks, many more objects, Telegram, Pushover and MQTT alerts, statistics, History filters, and support for newer AI servers such as <b>CodeProject.AI</b>, which took over from DeepStack when DeepStack stopped being developed. The last release of that version was <b>2.6.95</b>.</p>
+
+<p><b>Version 3 (2026).</b> This version carries on from VorlonCD's, as a set of fixes and additions published at <code>github.com/Tinbum1/bi-aidetection</code>. It runs on current .NET, comes as a normal Windows installer with everything included, and adds, among other things:</p>
+<ul>
+  <li>many fixes for crashes, freezes, pauses and wrong figures;</li>
+  <li>tools for setting limits from real data: the size report, <a href="#tools-learning">Size Learning</a>, <a href="#tools-marking">marking wrong alerts</a>, and per-object masks;</li>
+  <li>History improvements: a Size column, type filters, a Day and Time filter;</li>
+  <li>a <a href="#phone">phone page</a> to see History and cameras, pause cameras and change settings from a phone;</li>
+  <li><a href="#updates">automatic update checks</a> and one-click updating;</li>
+  <li>running as a <a href="#service">Windows service</a>, like Blue Iris's;</li>
+  <li>weekly settings backups, settings export and import, and this Help.</li>
+</ul>
+<p>Every change is listed in <code>CHANGES.md</code> on GitHub, and the newest ones are shown when an update is offered.</p>
+
+<!-- ============================================================ -->
+<h2 id="how">3. How AITool works</h2>
+
+<h3 id="how-flow">The journey of a picture</h3>
+
+<div class="flow">
+  <span class="step">Movement</span><span class="arrow">&rarr;</span>
+  <span class="step">Blue Iris saves a picture</span><span class="arrow">&rarr;</span>
+  <span class="step">AITool notices it</span><span class="arrow">&rarr;</span>
+  <span class="step">AI server finds objects</span><span class="arrow">&rarr;</span>
+  <span class="step">Camera's rules checked</span><span class="arrow">&rarr;</span>
+  <span class="step">Alert kept or cancelled</span><span class="arrow">&rarr;</span>
+  <span class="step">History</span>
+</div>
+
+<ol class="steps">
+  <li><b>Blue Iris sees movement</b> on a camera and triggers it.</li>
+  <li><b>Blue Iris saves a picture</b> (a JPEG snapshot) into a folder that AITool watches, for example <code>C:\AI</code>. The picture's name starts with the camera's short name, e.g. <code>Gate.20260105_221530123.jpg</code>.</li>
+  <li><b>AITool notices the new picture</b>, works out which camera it's from (from the folder and the start of the name), and puts it in its queue.</li>
+  <li><b>AITool sends the picture to an AI server.</b> If you have several servers, it uses whichever is free. The server answers with each object it found: what it is (its <i>label</i>), how sure it is (its <i>confidence</i>, as a percentage) and where it is (a box).</li>
+  <li><b>AITool checks each object against that camera's rules</b>:
+    <ul>
+      <li>Is it one of the camera's <a href="#cam-objects">Relevant Objects</a>, switched on, and within its active times?</li>
+      <li>Is its confidence between that object's lowest and highest limits?</li>
+      <li>Is its size (as a % of the picture, and in pixels) within the <a href="#cam-limits">size limits</a>?</li>
+      <li>Is it inside a <a href="#cam-masks">mask</a>: the camera's image mask, that object's own mask, a static mask, or a dynamic mask (something that hasn't moved, like a parked car)?</li>
+    </ul>
+    Optionally, a <a href="#servers">refinement server</a> is asked for a second opinion (for example reading a number plate or recognising a face).</li>
+  <li><b>If at least one object passes</b>, the picture is <b>relevant</b>: AITool runs the camera's <a href="#cam-actions">Actions</a>, such as telling Blue Iris to confirm the alert, and sending the picture to Telegram.</li>
+  <li><b>If nothing passes</b>, the picture is <b>false</b> (or "irrelevant"): AITool runs the Cancel actions, normally telling Blue Iris to cancel the alert.</li>
+  <li><b>The result goes into History</b> (and, if you like, one line per picture in the Log), so you can see what was found and why it was kept or turned down.</li>
+</ol>
+
+<div class="box note"><b>AITool doesn't record video.</b>Blue Iris does all the recording. AITool decides whether each alert is worth keeping, and tells Blue Iris (and you).</div>
+
+<h3 id="how-words">Words used in this Help</h3>
+<table>
+  <tr><th>Word</th><th>Meaning</th></tr>
+  <tr><td>AI server</td><td>A program that looks at a picture and lists the objects in it. CodeProject.AI is the usual one; it can run on the Blue Iris PC or other computers (even a Raspberry Pi).</td></tr>
+  <tr><td>Object / label</td><td>A thing the AI found: Person, Car, Dog, Truck...</td></tr>
+  <tr><td>Confidence</td><td>How sure the AI is, from 0% to 100%.</td></tr>
+  <tr><td>Relevant</td><td>Passed all the camera's rules, so it alerts.</td></tr>
+  <tr><td>False / irrelevant</td><td>Nothing passed, so the alert is cancelled.</td></tr>
+  <tr><td>Size %</td><td>How much of the picture an object's box covers. A person near the camera might be 10%; one far away 0.3%.</td></tr>
+  <tr><td>Mask</td><td>Part of the picture where objects are ignored.</td></tr>
+  <tr><td>Refinement server</td><td>A second AI server that's only asked when the first finds certain objects (e.g. a plate reader, asked only when a car is found).</td></tr>
+  <tr><td>Trigger / Cancel URL</td><td>Web addresses AITool calls for a relevant / false picture, usually to tell Blue Iris what to do.</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="before">4. Before you start</h2>
+<ul>
+  <li><b>Windows 10 or 11 (64-bit).</b> The installer includes everything else AITool needs (the .NET runtime), so nothing extra has to be installed.</li>
+  <li><b>Blue Iris</b> (version 5 or later), with its web server switched on, so AITool can tell it what to do.</li>
+  <li><b>An AI server.</b> <b>CodeProject.AI Server</b> is recommended: free, and available for Windows, Linux, Docker and Raspberry Pi. It can run on the Blue Iris PC or on other computers on your network; AITool can use several at once and shares the work between them.</li>
+  <li>Optional: a Telegram bot, a Pushover account, or an MQTT broker, if you want alerts sent to them.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="install">5. Installing and updating</h2>
+
+<ol class="steps">
+  <li>Download <code>AIToolSetup.&lt;version&gt;.exe</code> from the <b>Releases</b> page of <code>github.com/Tinbum1/bi-aidetection</code>.</li>
+  <li>Run it. It installs into the folder AITool last ran from, or <code>C:\AI Tool</code> for a first install. Your settings, cameras and History (the <code>_Settings</code> folder) are always kept.</li>
+  <li>Optionally tick <span class="ui">Desktop shortcuts for the AITool scripts</span>.</li>
+  <li>On the last page, tick whether to start AITool and whether to open this Help.</li>
+</ol>
+
+<p><b>Updating</b> works the same way: run a newer installer over the old one. You don't need to uninstall first, and nothing is lost. AITool can also <a href="#updates">check for updates by itself</a> and install them for you.</p>
+
+<div class="box note"><b>Windows Defender warnings.</b>AITool's installer isn't "code-signed" (that costs money every year), so Microsoft Defender sometimes flags a brand-new release with a machine-learning guess, such as <code>Trojan:Win32/Bearfoos.A!ml</code> or <code>Wacatac.B!ml</code>. The <code>!ml</code> means it's a guess, not a match with a known virus. To check a file, upload it on the <b>FILE</b> tab at virustotal.com: if only Microsoft (and perhaps one or two other machine-learning checkers) flag it, it's a false alarm. You can then allow it in Windows Security &gt; Protection history, and report it to Microsoft as "incorrectly detected".</div>
+
+<!-- ============================================================ -->
+<h2 id="setup">6. First-time set-up</h2>
+<p>This gets one camera working from scratch. Once one works, the others are quick.</p>
+
+<h3 id="setup-ai">Step 1: An AI server</h3>
+<ol class="steps">
+  <li>Install <b>CodeProject.AI Server</b> (from codeproject.com), on the Blue Iris PC or another computer.</li>
+  <li>Open its dashboard in a browser: <code>http://localhost:32168</code> on that computer, or <code>http://&lt;its address&gt;:32168</code> from another.</li>
+  <li>Under <span class="ui">Modules</span>, make sure one <b>Object Detection</b> module is running, for example <i>Object Detection (YOLOv8)</i> or <i>(YOLOv5 .NET)</i>. Only run one object detection module per server.</li>
+  <li>Try a picture in the dashboard's <span class="ui">Explorer</span> to see it working.</li>
+</ol>
+<div class="box tip"><b>Which model?</b>CodeProject.AI's <code>ipcam-general</code> model is trained on security-camera pictures (including night ones) and only looks for people and vehicles. In AITool, choose the server type <i>CodeProject AI (IPCAM General)</i> to use it. Bigger model sizes (Medium, Large) are more accurate but slower. Very small models, like those used on a Raspberry Pi with a Coral stick, are fast but miss distant people and are easily fooled at night.</div>
+
+<h3 id="setup-bi">Step 2: Blue Iris</h3>
+<p>Blue Iris needs to do two things: <b>save a picture</b> when a camera is triggered, into a folder AITool watches, and <b>accept commands</b> from AITool through its web server. The names of settings vary a little between Blue Iris versions; these are for Blue Iris 5.</p>
+<ol class="steps">
+  <li><b>A folder for the pictures.</b> Make a folder, e.g. <code>C:\AI</code>. In Blue Iris: <span class="ui">Settings &gt; Clips and archiving</span>, add a folder (e.g. named <i>aiinput</i>) pointing to it. Give it a small size limit, or a short age limit (e.g. 1 day): AITool only needs each picture for a moment, and keeps its own copy in History.</li>
+  <li><b>Save a picture when triggered.</b> For each camera: <span class="ui">Camera properties &gt; Record</span>, tick <span class="ui">JPEG snapshot each (mm:ss)</span> (e.g. every 2 seconds), <span class="ui">Only when triggered</span>, and choose the <i>aiinput</i> folder. Blue Iris names each picture starting with the camera's short name.</li>
+  <li><b>The web server.</b> <span class="ui">Settings &gt; Web server</span>: make sure it's on, and note its address and port (e.g. <code>192.168.1.10:81</code>).</li>
+  <li><b>A user for AITool.</b> <span class="ui">Settings &gt; Users</span>: add a user (e.g. <i>aitool</i>) with a password. It needs administrator rights, because the commands that trigger cameras and flag or cancel alerts are administrator commands. You can limit it to your local network.</li>
+  <li><b>Alerts.</b> Set the camera's alerts as you like them. AITool's default action <i>confirms</i> the alert in Blue Iris when something relevant is found, and <i>cancels</i> it when not. If you also use Blue Iris's own AI on a camera, turn it off for cameras AITool handles, so the two don't both decide.</li>
+</ol>
+
+<h3 id="setup-settings">Step 3: AITool's Settings tab</h3>
+<ol class="steps">
+  <li>Start AITool and open the <span class="ui">Settings</span> tab.</li>
+  <li><span class="ui">Default Input Path</span>: choose your picture folder (<code>C:\AI</code>) with <span class="ui">Select...</span>. Tick <span class="ui">Subfolders</span> if Blue Iris saves into folders inside it.</li>
+  <li><span class="ui">AI Server URL(s)</span>: click <span class="ui">Edit</span>, then <span class="ui">Add</span>, and pick the type (e.g. <i>CodeProject AI (Objects)</i> or <i>(IPCAM General)</i>). Enter its address, e.g. <code>http://127.0.0.1:32168</code> (or another PC's address), and click <span class="ui">Test</span>. Add each server you have. See <a href="#servers">AI servers in full</a>.</li>
+  <li><span class="ui">BlueIris Server Name</span>: the Blue Iris PC (e.g. <code>127.0.0.1</code> if it's this PC). AITool reads Blue Iris's web server settings from it and shows the address it found.</li>
+  <li><span class="ui">Default Credentials</span>: the Blue Iris user and password from step 2. They're used wherever <code>[Username]</code> and <code>[Password]</code> appear in camera actions.</li>
+  <li>Optional: your Telegram token and chat ID, and Pushover keys (see <a href="#tab-settings">Settings</a>).</li>
+  <li>Click <span class="ui">Save</span>.</li>
+</ol>
+
+<h3 id="setup-cameras">Step 4: Your cameras</h3>
+<ol class="steps">
+  <li>Open the <span class="ui">Cameras</span> tab and click <span class="ui">Add</span>. Tick the Blue Iris cameras to add (AITool reads the list from Blue Iris), or type names.</li>
+  <li>Select a camera and check:
+    <ul>
+      <li><span class="ui">BI Camera Name</span>: the camera's short name in Blue Iris.</li>
+      <li><span class="ui">Input file begins with</span>: the start of its pictures' names, normally the same short name.</li>
+      <li><span class="ui">Input Folder</span>: leave empty to use the Default Input Path, or choose a folder just for this camera.</li>
+      <li><span class="ui">Enable AI Detection for this camera</span> is ticked.</li>
+    </ul></li>
+  <li><span class="ui">Relevant Objects &gt; Settings</span>: tick the objects that matter on this camera (e.g. Person, Car) and untick the rest. See <a href="#cam-objects">Relevant Objects</a>.</li>
+  <li><span class="ui">Actions &gt; Settings</span>: the <span class="ui">Trigger URL(s)</span> and <span class="ui">Cancel URL(s)</span> are filled in for Blue Iris already. Tick Telegram or Pushover if you want pictures sent. See <a href="#cam-actions">Actions</a>.</li>
+  <li>Click <span class="ui">Save</span>. (While a camera has unsaved changes, the button says <span class="ui">Save *</span>.)</li>
+</ol>
+
+<h3 id="setup-test">Step 5: Test it</h3>
+<ol class="steps">
+  <li>Walk in front of the camera (or trigger it in Blue Iris).</li>
+  <li>Within a few seconds, a new row should appear on the <span class="ui">History</span> tab, with the picture and boxes around what the AI found.</li>
+  <li>A green, relevant row means it alerted; Blue Iris should show the alert as confirmed, and Telegram/Pushover should have your picture.</li>
+</ol>
+<div class="box warn"><b>Nothing in History?</b>See <a href="#trouble">Troubleshooting</a>. It's nearly always the folder (Blue Iris saving somewhere else) or the name (the camera's "Input file begins with" not matching the pictures).</div>
+
+<h3 id="setup-next">Then what?</h3>
+<ul>
+  <li>Add your other cameras (<span class="ui">Apply to</span> copies settings from one camera to others).</li>
+  <li>After a few days, use <a href="#tools">the tuning tools</a> to set confidence and size limits from real data, and <a href="#cam-masks">masks</a> for trouble spots.</li>
+  <li>Switch on the <a href="#phone">phone page</a>, and consider <a href="#service">running AITool as a service</a>.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="window">7. The AITool window</h2>
+<p>The window has tabs along the top. Closing it can <span class="ui">Minimize to Tray</span> instead (the AITool icon by the clock): right-click the icon for <span class="ui">Pause All</span>, <span class="ui">Resume All</span>, <span class="ui">Pause...</span>, <span class="ui">Scripts</span>, <span class="ui">Help</span> and <span class="ui">Exit</span>. Press <kbd>F1</kbd> anywhere to open this Help.</p>
+
+<h3 id="tab-overview">Overview</h3>
+<p>Whether AITool is running, how many pictures are waiting in the queue, what it's doing now, and the version.</p>
+
+<h3 id="tab-stats">Stats</h3>
+<p>Graphs for all cameras or one: a <b>Timeline</b> of relevant and false alerts, the <b>Frequencies of alert result confidences</b>, and input rates. <span class="ui">Reset Stats</span> starts the counts and graphs again from now (no History is deleted). Pictures you've <a href="#tools-marking">marked as wrongly relevant</a> count as false alerts.</p>
+
+<h3 id="tab-history">History</h3>
+<p>Every picture AITool has checked, newest first, with the picture on the right. Click a row to see it; the boxes show what was found (green for relevant, other colours for turned down), and the yellow area is the mask.</p>
+
+<h4>Columns</h4>
+<p>By default: <b>Date</b>, <b>Camera</b>, <b>Success</b> (relevant or not), <b>Person</b>, <b>Detections</b> (what was found, with confidences and the reason for anything turned down) and <b>Size</b> (each object's size as a % of the picture, largest first). Right-click the column headings to show others (up to 20). Click a heading to sort by it. Drag the divider to set the list's width.</p>
+
+<h4>Toolbar</h4>
+<table>
+  <tr><th>Button</th><th>What it does</th></tr>
+  <tr><td>Camera list</td><td>Show all cameras, or one.</td></tr>
+  <tr><td>History Filters</td><td><span class="ui">Only Relevant</span>, <span class="ui">Only False / Irrelevant</span>, <span class="ui">People</span> / <span class="ui">Animals</span> / <span class="ui">Vehicles</span> (each <i>Off</i>, <i>Any</i>, or a type such as Person, Dog or Car), <span class="ui">Only Skipped</span>, <span class="ui">Only Masked</span>, and hide or show only pictures <a href="#tools-marking">marked wrongly relevant</a>.</td></tr>
+  <tr><td>Day and Time (calendar icon)</td><td>Only pictures from a day (today, yesterday, the last 7 days, or between two dates) and/or a time of day (e.g. 22:00 to 06:00, across midnight). While it's filtering, the button is pressed in and says what it shows. <span class="ui">Clear</span> turns it off.</td></tr>
+  <tr><td>History Settings</td><td><span class="ui">Show Mask</span>, <span class="ui">Show Objects</span>, <span class="ui">Show Only Relevant Objects</span>, <span class="ui">Follow History List</span> (jump to each new picture), <span class="ui">Automatically Refresh</span>, and what to keep: <span class="ui">Store False Alerts</span>, <span class="ui">Store Masked Alerts</span>, <span class="ui">Store Unknown Objects</span> (pictures with only objects the camera doesn't list). Also <span class="ui">Restrict Threshold at Source</span> and <span class="ui">Merge Duplicate Predictions</span>.</td></tr>
+  <tr><td>Prediction Details</td><td>Every object found in the selected picture: label, confidence, size, position, and exactly why each passed or was turned down. Right-click one to create a static mask for it.</td></tr>
+  <tr><td>Dynamic Mask Details</td><td>The camera's dynamic masks (things that haven't moved) and their history.</td></tr>
+  <tr><td>Edit Image Mask</td><td>Opens the <a href="#cam-masks">mask editor</a> for the selected picture's camera.</td></tr>
+  <tr><td>Edit AI Server</td><td>Opens the settings of the AI server that checked the selected picture.</td></tr>
+  <tr><td>Adjust Annotations</td><td>How boxes and labels are drawn (colours, thickness, text).</td></tr>
+</table>
+
+<h4>Right-click menu</h4>
+<table>
+  <tr><td>Test Detection Again</td><td>Send the picture to the AI again, with the current settings.</td></tr>
+  <tr><td>Mark as Wrongly Relevant / Unmark</td><td>Tell AITool an alert was wrong: the whole picture, or one object in it. See <a href="#tools-marking">Marking wrong alerts</a>.</td></tr>
+  <tr><td>Prediction Details, Dynamic Mask Details</td><td>As on the toolbar.</td></tr>
+  <tr><td>View Image</td><td>Open the picture in your picture viewer.</td></tr>
+  <tr><td>Jump To Image</td><td>Open the folder with the picture selected.</td></tr>
+  <tr><td>Locate in log</td><td>Show the Log lines for that picture.</td></tr>
+  <tr><td>Manually Add Images</td><td>Check pictures of your choice, as if Blue Iris had saved them.</td></tr>
+  <tr><td>Refresh</td><td>Reload the list.</td></tr>
+  <tr><td>Scripts</td><td><a href="#tools">Size Learning and the scripts</a>.</td></tr>
+</table>
+<p>Rows marked wrongly relevant are orange: crossed out for a whole picture, in italics when one object in it is marked.</p>
+
+<h3 id="tab-cameras">Cameras</h3>
+<p>The camera list on the left, the selected camera's settings on the right. Everything is explained in <a href="#cameras">Camera settings in full</a>. Buttons:</p>
+<ul>
+  <li><span class="ui">Add</span> / <span class="ui">Delete</span>: add cameras (from Blue Iris, or by name) or delete the selected one.</li>
+  <li><span class="ui">Apply to</span>: copy chosen settings from this camera to others.</li>
+  <li><span class="ui">Pause...</span>: pause this camera for a while (see <a href="#cam-pause">Pausing</a>).</li>
+  <li><span class="ui">Undo changes</span>: put back the camera's saved settings.</li>
+  <li><span class="ui">Save</span>: save this camera. <span class="ui">Save *</span> means there are unsaved changes; picking another camera, leaving the tab or closing AITool asks whether to save them.</li>
+</ul>
+<p>The arrow keys, <kbd>Home</kbd>, <kbd>End</kbd>, <kbd>Page Up</kbd> and <kbd>Page Down</kbd> move through the list. The line under the buttons shows the camera's alert counts.</p>
+
+<h3 id="tab-settings">Settings</h3>
+<table>
+  <tr><th>Setting</th><th>What it's for</th></tr>
+  <tr><td>Default Input Path, Subfolders</td><td>The folder Blue Iris saves pictures to. Cameras without their own Input Folder use it.</td></tr>
+  <tr><td>AI Server URL(s), Queued, Edit</td><td>Your AI servers (<span class="ui">Edit</span> opens the list). <span class="ui">Queued</span> shares pictures between them, using whichever is free.</td></tr>
+  <tr><td>Telegram Token, Chat ID, Cooldown Secs</td><td>Your Telegram bot's token, the chat to send pictures to, and the shortest gap between messages. Cameras can override the chat.</td></tr>
+  <tr><td>Pushover API Key, User Key, Cooldown Secs</td><td>Your Pushover application and user keys, and the shortest gap between messages.</td></tr>
+  <tr><td>Send Errors: Telegram, Pushover</td><td>Also send AITool's error messages there.</td></tr>
+  <tr><td>Default Credentials: Username, Password</td><td>Used for <code>[Username]</code> and <code>[Password]</code> in actions, normally your Blue Iris user for AITool.</td></tr>
+  <tr><td>BlueIris Server Name</td><td>The Blue Iris PC; AITool reads its web server address from it (shown underneath) for <code>[BlueIrisURL]</code>.</td></tr>
+  <tr><td>Misc Settings</td><td><span class="ui">Start with user login (non-service)</span>, <span class="ui">Minimize to Tray</span>, <span class="ui">Ask before closing AITool</span>.</td></tr>
+</table>
+<p>The buttons along the bottom: <span class="ui">Reset</span>, <span class="ui">Updates</span> (<a href="#updates">Check for updates</a>), <span class="ui">Scripts</span> (<a href="#tools">tuning tools</a>), <span class="ui">Other settings</span> (<a href="#other">Other settings</a>), <span class="ui">Help</span> (this Help) and <span class="ui">Save</span>.</p>
+<div class="box warn"><b>Reset puts ALL settings back to their defaults</b>: every camera, server and key, not just this tab. It asks first, and you'll rarely need it. If you do use it by mistake, <a href="#trouble-restore">import a weekly backup</a>.</div>
+
+<div class="box warn"><b>Keep your keys private.</b>Your Telegram token, Pushover keys, passwords and AI server keys are stored in the settings file (<code>_Settings\AITool.Settings.JSON</code>). Never post that file online or send it to anyone. When asking for help with the Log, blank out anything that looks like a password or token.</div>
+
+<h3 id="tab-log">Log (and DeepStack)</h3>
+<p>The <b>Log</b> tab shows what AITool is doing, and any warnings and errors. The same is written to a file each day in <code>_Settings\Logs</code> (<code>AITool.2026-01-05.log</code>). With the logging level at Info (the usual), there's one line per picture with its result, for example <code>Picture: Gate.20260105_221530123.jpg: Car (84%) - Relevant (850 ms)</code>. That line can be switched off in <a href="#other">Other settings</a>.</p>
+<p>The <b>DeepStack</b> tab only appears if the old DeepStack for Windows is installed, to start and stop it from AITool. DeepStack is no longer developed; CodeProject.AI is its successor.</p>
+
+<!-- ============================================================ -->
+<h2 id="cameras">8. Camera settings in full</h2>
+
+<h3 id="cam-basics">Name, folder and file name</h3>
+<table>
+  <tr><td>AI Tool Camera Name</td><td>The name AITool uses (in History, the Log, alerts and <code>[camera]</code>).</td></tr>
+  <tr><td>BI Camera Name</td><td>The camera's short name in Blue Iris, used in the commands sent to Blue Iris.</td></tr>
+  <tr><td>Input file begins with</td><td>How its pictures' names start. This is how AITool knows which camera a picture is from, so it must match what Blue Iris writes.</td></tr>
+  <tr><td>Input Folder, Monitor Subfolders</td><td>A folder just for this camera; empty uses the Default Input Path.</td></tr>
+  <tr><td>Enable AI Detection for this camera</td><td>Untick to ignore this camera's pictures.</td></tr>
+  <tr><td>Telegram Chat ID Override</td><td>Send this camera's pictures to a different Telegram chat.</td></tr>
+</table>
+
+<h3 id="cam-objects">Relevant Objects</h3>
+<p>The list of objects that can make this camera alert. <span class="ui">Relevant Objects &gt; Settings</span> opens it. Each object has:</p>
+<table>
+  <tr><td>Enabled</td><td>Whether it's used at all.</td></tr>
+  <tr><td>Object Triggers</td><td>Whether it can make an alert. (An object can be listed, and so not "unknown", without triggering.)</td></tr>
+  <tr><td>Time</td><td>When it's active, e.g. <code>00:00:00-23:59:59</code>, or several ranges. The same object can be listed more than once with different times and limits, e.g. a higher confidence for Person by day and a lower one at night; AITool uses the entry whose time covers now.</td></tr>
+  <tr><td>Object Confidence limits: Lower, Upper</td><td>The confidence the AI must give, e.g. 60% to 100%.</td></tr>
+  <tr><td>Limit Size Percentage: Min %, Max %</td><td>The object's size as a % of the picture. A Max stops huge false objects (rain on the lens); a Min stops tiny ones (far-off specks).</td></tr>
+  <tr><td>Object Ignores Image Mask / Dynamic Mask</td><td>Let this object through even where the camera's image mask or dynamic masks would stop it.</td></tr>
+</table>
+<p>Buttons: <span class="ui">Add</span>, <span class="ui">Delete</span>, <span class="ui">Up</span>, <span class="ui">Down</span>, <span class="ui">Add Defaults</span>, <span class="ui">Reset</span>, <span class="ui">Reset Size Stats</span> and <span class="ui">Reset Size Stats (All Cameras)</span> (clear the recorded smallest/average/largest sizes, which the size report uses). A Max lower than its Min isn't allowed: to raise both, change Max first; to lower both, change Min first.</p>
+
+<h3 id="cam-limits">Prediction Tolerances</h3>
+<p><span class="ui">Prediction Tolerances &gt; Settings</span> holds limits that apply to every object on the camera:</p>
+<ul>
+  <li><b>Object Confidence limits</b>: lower and upper, for all objects.</li>
+  <li><b>Limit Size Percentage</b>: Min % and Max % of the picture. This is checked as well as each object's own size limits, so a camera Min of 0.5% stops anything smaller, whatever the object's own Min says. (Number plates are the exception: they're never stopped by a minimum size.)</li>
+  <li><b>Limit Size in Pixels</b>: Min/Max Width and Height (0 = no limit).</li>
+  <li><b>Duplicate object detection, Match Size %</b>: how alike two boxes must be to count as the same object.</li>
+</ul>
+<div class="box tip"><b>Finding the right sizes.</b>Look at the History <b>Size</b> column, or <span class="ui">Prediction Details</span>, for real sizes on that camera, or let <a href="#tools-learning">Size Learning</a> work them out for you.</div>
+
+<h3 id="cam-masks">Masks</h3>
+<p>A mask is part of the picture where objects are ignored. There are four kinds:</p>
+<table>
+  <tr><th>Kind</th><th>What it is</th><th>How to make it</th></tr>
+  <tr><td>Image mask</td><td>Areas you paint, ignored for every object on the camera (e.g. a road, a neighbour's garden, a tree).</td><td>Cameras tab &gt; Masking &gt; <span class="ui">Custom</span>, or History &gt; <span class="ui">Edit Image Mask</span>.</td></tr>
+  <tr><td>Object mask</td><td>Areas ignored for just one object, e.g. the road for <i>Car</i> (parked and passing cars ignored) while people on it still alert.</td><td>In the mask editor, choose <span class="ui">Mask for: &lt;object&gt; only</span>.</td></tr>
+  <tr><td>Dynamic mask</td><td>Made automatically for something that's found in the same place again and again, like a parked car, and removed when it goes away.</td><td>Cameras tab &gt; <span class="ui">Enable dynamic masking</span>, and <span class="ui">Settings</span>.</td></tr>
+  <tr><td>Static mask</td><td>A dynamic-style mask you make from one object, kept until you remove it.</td><td>History &gt; Prediction Details &gt; right-click &gt; Create Static Masks.</td></tr>
+</table>
+
+<h4>The mask editor</h4>
+<ul>
+  <li>Choose <span class="ui">Mask for:</span> at the top: <i>Everything (normal mask)</i>, or <i>&lt;object&gt; only</i>. The list shows which objects already have a mask.</li>
+  <li>Paint with the <span class="ui">Brush</span> (set its size with <span class="ui">Brush Size</span>) or draw a <span class="ui">Rectangle</span>.</li>
+  <li>To take mask away, tick <span class="ui">Erase</span>, or simply drag with the <b>right</b> mouse button. Erasing shows in red while you drag.</li>
+  <li><span class="ui">Clear</span> empties the whole mask. Nothing is kept until you click <span class="ui">Save</span>.</li>
+</ul>
+
+<h4>Dynamic masking settings</h4>
+<ul>
+  <li><span class="ui">Create mask after</span> a number of detections in the same place, within a number of minutes.</li>
+  <li><span class="ui">Percent match</span>: how alike the boxes must be to count as the same place.</li>
+  <li><span class="ui">Remove mask after</span> a number of minutes if the object isn't seen, and static masks after a number of days unused.</li>
+  <li><span class="ui">Triggering Objects</span>: which objects dynamic masking applies to. <span class="ui">Advanced</span> has finer settings.</li>
+</ul>
+
+<h3 id="cam-actions">Actions</h3>
+<p><span class="ui">Actions &gt; Settings</span> opens the Camera Actions window: what happens when a picture is relevant (and when it isn't). Many sections have their own <span class="ui">Triggering Objects</span>, to act only for some objects (e.g. Telegram only for people).</p>
+<table>
+  <tr><th>Setting</th><th>What it does</th></tr>
+  <tr><td>Trigger URL(s)</td><td>Web addresses called for a relevant picture, one per line. The default tells Blue Iris to trigger the camera and confirm the alert, with the detections as its memo:<br><code>[BlueIrisURL]/admin?camera=[camera]&amp;trigger&amp;user=[Username]&amp;pw=[Password]&amp;flagalert=2&amp;memo=[summary]&amp;jpeg=[ImagePathEscaped]</code></td></tr>
+  <tr><td>Cancel URL(s)</td><td>Called for a false picture (and at the end of an event; see Action Cancel Seconds). The default cancels the alert in Blue Iris, unless it was already confirmed:<br><code>[BlueIrisURL]/admin?&amp;camera=[camera]&amp;user=[Username]&amp;pw=[Password]&amp;flagalert=0&amp;memo=(Canceled)</code></td></tr>
+  <tr><td>Cooldown Seconds</td><td>After an alert, don't run the actions again for this long (one alert per event).</td></tr>
+  <tr><td>Action Cancel Seconds</td><td>The Cancel actions also mark the <i>end</i> of an event: after a relevant picture, they run this many seconds after the last relevant one (each new one restarts the wait). Handy for an MQTT "off" message. A false picture runs them straight away. This one setting applies to all cameras.</td></tr>
+  <tr><td>Send alert images to Telegram</td><td>Send the picture to your Telegram chat, with a caption. A camera can use its own chat (Telegram Chat ID Override).</td></tr>
+  <tr><td>Send alert images to Pushover</td><td>Send the picture by Pushover, with a title, message, device(s), sound and priority.</td></tr>
+  <tr><td>Send MQTT Message</td><td>Publish to your MQTT broker: a Trigger Topic and Payload, a Cancel Topic and Payload, optionally with the image. <span class="ui">Settings</span> sets up the broker.</td></tr>
+  <tr><td>Play Sound</td><td>Play a sound on the AITool PC.</td></tr>
+  <tr><td>Run external program</td><td>Run a program, with Params (variables allowed).</td></tr>
+  <tr><td>Copy alert images to folder</td><td>Keep a copy of alert pictures, deleting them after Max age (days).</td></tr>
+  <tr><td>Activate Blue Iris Window</td><td>Bring Blue Iris to the front on an alert.</td></tr>
+  <tr><td>Merge Annotations Into Images, Show Only Relevant Objects, JPEG quality</td><td>Draw the boxes onto the pictures that are sent or copied.</td></tr>
+  <tr><td>Queue Actions, Delay Between Actions MS</td><td>Run actions one after another, with a pause between.</td></tr>
+  <tr><td>[Confidence] / [Detection] format</td><td>How confidences and detections are written in messages.</td></tr>
+</table>
+<p><span class="ui">Test</span> runs the actions with a sample picture. <span class="ui">Variables</span> lists the variables below with example values.</p>
+<div class="box tip"><b>Alert only when really sure.</b>The Scripts' <i>Alert Confidence</i> tool sets separate, higher minimums for Telegram, MQTT and Pushover than for Blue Iris, so Blue Iris keeps everything relevant but your phone only buzzes for the surest detections.</div>
+
+<h3 id="cam-variables">Variables</h3>
+<p>These can be used in URLs, messages, topics, payloads and program parameters. Upper or lower case doesn't matter.</p>
+<table>
+  <tr><th>Variable</th><th>Becomes</th></tr>
+  <tr><td><code>[camera]</code></td><td>The camera's name (the BI Camera Name when there is one).</td></tr>
+  <tr><td><code>[prefix]</code></td><td>The camera's "Input file begins with".</td></tr>
+  <tr><td><code>[imagepath]</code>, <code>[imagepathescaped]</code></td><td>The picture's full path (escaped for use in a web address).</td></tr>
+  <tr><td><code>[imagefilename]</code>, <code>[imagefilenamenoext]</code></td><td>The picture's file name, with or without <code>.jpg</code>.</td></tr>
+  <tr><td><code>[caminputfolder]</code>, <code>[inputfolder]</code></td><td>The camera's input folder, and the Default Input Path.</td></tr>
+  <tr><td><code>[summary]</code>, <code>[summarynonescaped]</code></td><td>All the detections as text (escaped for a web address, or not).</td></tr>
+  <tr><td><code>[detection]</code>, <code>[detections]</code></td><td>The first detection, or all of them.</td></tr>
+  <tr><td><code>[label]</code>, <code>[confidence]</code>, <code>[confidences]</code></td><td>The first object's label and confidence, or all confidences.</td></tr>
+  <tr><td><code>[detail]</code>, <code>[detailescaped]</code></td><td>Extra detail, e.g. a plate's number or a face's name.</td></tr>
+  <tr><td><code>[result]</code>, <code>[position]</code>, <code>[percentofimage]</code></td><td>The first object's result, where it is, and its size %.</td></tr>
+  <tr><td><code>[username]</code>, <code>[password]</code></td><td>The Default Credentials.</td></tr>
+  <tr><td><code>[blueirisurl]</code>, <code>[blueirisserverip]</code></td><td>Blue Iris's web address and IP.</td></tr>
+  <tr><td><code>[summaryjson]</code>, <code>[detectionsjson]</code>, <code>[alljson]</code></td><td>The same information as JSON, e.g. for MQTT payloads.</td></tr>
+</table>
+
+<h3 id="cam-pause">Pausing</h3>
+<p><span class="ui">Pause...</span> (Cameras tab, or the tray menu for all cameras) stops AITool acting for a number of minutes, either completely (file monitoring) or just some services: Trigger/Cancel URL, Pushover, MQTT or Telegram. Useful while you're working in the garden. It resumes by itself; <span class="ui">Resume All</span> ends it early. The <a href="#phone">phone page</a> can pause cameras too.</p>
+
+<!-- ============================================================ -->
+<h2 id="servers">9. AI servers in full</h2>
+<p>Settings tab &gt; AI Server URL(s) &gt; <span class="ui">Edit</span> opens the list of servers. <span class="ui">Add</span> offers the types: CodeProject AI (Objects, License Plate, Faces, Scene, Custom, and the IPCAM models: General, Combined, Dark, Animal), DeepStack (Objects, Custom, Scene, Faces), DOODS, AWS Rekognition and SightHound. <span class="ui">Up</span> and <span class="ui">Down</span> set the order they're tried in. Double-click one (or <span class="ui">Edit</span>) to change it:</p>
+<table>
+  <tr><td>Name, Type, URL</td><td>What it is and where. <span class="ui">Test</span> sends a sample picture.</td></tr>
+  <tr><td>Enabled, Active Time Range</td><td>Switch it off, or use it only at certain times.</td></tr>
+  <tr><td>Apply to Cameras</td><td>Use it only for some cameras (empty = all).</td></tr>
+  <tr><td>Confidence limits (Lower, Upper)</td><td>Override the cameras' confidence limits for this server's results.</td></tr>
+  <tr><td>Timeout, Max Images Per Month</td><td>How long to wait for an answer, and a monthly limit (for paid services).</td></tr>
+  <tr><td>Skip to the next server when...</td><td>Move on if AITool's queue, or the server's own queue, is too long or too slow.</td></tr>
+  <tr><td>Link / Combine Results with other servers</td><td>Also ask other servers about every picture and combine the answers (e.g. a normal model plus a custom one). "Use ONLY as linked server" keeps this one for that.</td></tr>
+  <tr><td>Use as Refinement Server</td><td>Only ask this server when another server has found certain objects first (e.g. a plate reader when a Car is found, a face server when a Person is found). Cameras listed under it always use it, even when nothing was found first (made for reading plates at night). <span class="ui">Skip objects that are already masked</span> avoids re-reading the same parked car.</td></tr>
+  <tr><td>Clear Stats</td><td>Reset its counts and timings.</td></tr>
+</table>
+<p>With <span class="ui">Queued</span> ticked on the Settings tab, pictures go to whichever server is free first, so several servers share the work. If a server fails or times out, the picture is sent to another.</p>
+
+<!-- ============================================================ -->
+<h2 id="other">10. Other settings</h2>
+<p>Settings tab &gt; <span class="ui">Other settings</span>:</p>
+<table>
+  <tr><td>History</td><td>How many days History is kept.</td></tr>
+  <tr><td>Location</td><td>Your latitude and longitude, for the times of dawn and dusk. (It warns if it's still the default, the middle of the USA.)</td></tr>
+  <tr><td>Tick sound</td><td>A tick each time a picture arrives.</td></tr>
+  <tr><td>Text size</td><td>Larger or smaller text (after restarting AITool).</td></tr>
+  <tr><td>Log each picture</td><td>One Log line per picture with its result.</td></tr>
+  <tr><td>Settings file: Export..., Import...</td><td>Save a copy of all settings to a file, or replace them with one (the current settings are backed up first, and AITool restarts).</td></tr>
+  <tr><td>Backup folder</td><td>AITool keeps a copy of its settings each week (the last 8), in <code>_Settings\Backups</code> or a folder you choose (<span class="ui">Change...</span>, e.g. on another drive). <span class="ui">Back up now</span>, <span class="ui">Open</span>, <span class="ui">Default</span>.</td></tr>
+  <tr><td>Phone page</td><td>See <a href="#phone">The phone page</a>.</td></tr>
+  <tr><td>Windows service</td><td>See <a href="#service">Running as a Windows service</a>.</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="phone">11. The phone page</h2>
+<p>AITool can show a web page for your phone (Android or iPhone), or any browser on your home network.</p>
+<ol class="steps">
+  <li>Settings tab &gt; Other settings &gt; <span class="ui">Phone page</span>: tick <span class="ui">On</span>, choose a port (8095 to start with), and click <span class="ui">Users...</span> to add who can log in. Each user has a name and password (stored only as a one-way hash) and is <b>Full</b> or <b>View only</b>.</li>
+  <li>The window shows the address to open, e.g. <code>http://192.168.1.20:8095/</code>. Open it on your phone and log in. "Add to Home Screen" makes it open like an app.</li>
+  <li>If Windows asks whether to allow AITool on networks, allow it for <b>private</b> networks.</li>
+</ol>
+<ul>
+  <li><b>History</b>: newest first, with a camera list and the same Filters and Day and Time as the History tab. Tap a picture to see it with its boxes, and step through them. Full users can mark an object or the whole picture as wrong, or make a static mask.</li>
+  <li><b>Cameras</b>: each camera watching, paused (until when) or off. Full users can pause one for 30 minutes, 1 hour or 4 hours, resume it, or pause or resume them all.</li>
+  <li><b>Settings</b> (Full users): AITool's settings, cameras (including each object's confidence, size and times) and AI servers. Changes are saved straight away. Passwords and keys are never shown.</li>
+</ul>
+<div class="box warn"><b>Away from home</b>, use a VPN (for example Tailscale) to reach the phone page, rather than opening a port on your router.</div>
+
+<!-- ============================================================ -->
+<h2 id="service">12. Running as a Windows service</h2>
+<p>Like Blue Iris, AITool can run as a <b>Windows service</b>: it starts with Windows before anyone logs in, keeps going when you log off, and shows in Services (<code>services.msc</code>) as <i>AITool</i>.</p>
+<h4>Setting it up</h4>
+<ol class="steps">
+  <li>Settings tab &gt; Other settings &gt; <span class="ui">Windows service</span> &gt; <span class="ui">Install...</span>, and say Yes to Windows' permission question.</li>
+  <li>That AITool closes and the service starts in its place (a minute or so). If AITool ever stops unexpectedly, or is told to restart, Windows starts it again.</li>
+</ol>
+<h4>While it runs as a service</h4>
+<ul>
+  <li>There's no window. Use the <a href="#phone">phone page</a> and the Log. Anything AITool would normally ask about (like an update it found) goes in the Log.</li>
+  <li><b>To use the window</b>, open AITool as usual. Only one AITool can run, so it asks: <i>Yes: stop the service and open AITool here</i>, or <i>No: leave it running</i>. When you close that window, it offers to start the service again.</li>
+  <li>Updates: the installer stops the service, updates AITool and starts it again.</li>
+</ul>
+<h4>Things to know</h4>
+<ul>
+  <li>A new service runs as Windows' own <i>System</i> account, which can't see mapped network drives (like <code>Z:</code>). Use <code>\\computer\share</code> paths, or set your own account in Services &gt; AITool &gt; Log On.</li>
+  <li>Already run AITool as a service with a tool such as NSSM? AITool recognises it, whatever it's called. The button then says <span class="ui">Switch...</span>: it changes it to AITool's own service, keeping its account. You can also keep using NSSM.</li>
+  <li><span class="ui">Remove...</span> takes the service away. Uninstalling AITool removes it too.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="tools">13. Tuning tools</h2>
+<p>Good limits come from your own cameras' data. These tools are under <span class="ui">Scripts</span> (Settings tab, History's right-click menu and the tray menu).</p>
+
+<h3 id="tools-learning">Size Learning</h3>
+<p>Lets a camera work out its objects' Min % and Max % sizes by itself.</p>
+<ol class="steps">
+  <li>Scripts &gt; <span class="ui">Size Learning</span>, pick a camera and tick <span class="ui">Learn size limits for 7 days</span> (or <span class="ui">Start all cameras</span>).</li>
+  <li>While it learns, the camera's size limits don't block its objects, so it sees the real range of sizes.</li>
+  <li>Every 10 minutes it works out each object's limits from History: Max = largest + 10%, Min = smallest &minus; 10%, leaving out the top and bottom 2% so one odd detection doesn't set a limit, once an object has 20 detections. (All four numbers can be changed.)</li>
+  <li>The window shows each object's detections, sizes, limits now and as learned, and its 5 largest and 5 smallest pictures. Double-click one to see it; <span class="ui">Mark as wrong</span> leaves it out.</li>
+  <li>When the days are up, the limits are set one last time and learning stops. <span class="ui">Set these limits now</span> sets learned limits from recent History at any time.</li>
+</ol>
+
+<h3 id="tools-scripts">The scripts</h3>
+<p>Each opens in its own PowerShell window and finds AITool's settings by itself. They're in <code>C:\AI Tool\Scripts</code> with a HOW-TO for each.</p>
+<ul>
+  <li><b>Size Report</b>: each object's smallest, average and largest size per camera, against its Min/Max %, with suggestions. (It only changes limits with AITool closed.)</li>
+  <li><b>Alert Confidence</b>: set separate minimum confidences for Telegram, MQTT and Pushover.</li>
+  <li><b>Alert Report</b>: which alert settings are holding alerts back.</li>
+</ul>
+
+<h3 id="tools-marking">Marking wrong alerts</h3>
+<p>When an alert was wrong, right-click it in History &gt; <span class="ui">Mark as Wrongly Relevant</span>. With more than one relevant object, choose the whole picture or just the wrong object. Marked pictures:</p>
+<ul>
+  <li>show orange (crossed out, or in italics for one object);</li>
+  <li>count as false alerts in Stats;</li>
+  <li>are left out of the size figures and Size Learning;</li>
+  <li>are listed in <code>_Settings\MarkedFalseAlerts.csv</code>.</li>
+</ul>
+<p>Mark a few each week: it makes the reports and Size Learning much more accurate.</p>
+
+<!-- ============================================================ -->
+<h2 id="updates">14. Updates</h2>
+<ul>
+  <li><b>Automatic:</b> Settings tab &gt; <span class="ui">Updates</span> &gt; <span class="ui">Check automatically</span>: Off, Daily, Weekly or Monthly. When a newer release is found, a message shows <b>what's new</b> (in every release since yours, if you've missed some) and offers <i>Yes: Download and install</i>, <i>No: Remind me at the next check</i>, or <i>Cancel: Skip this version</i>. When AITool is in the tray, the tray icon shows a note instead.</li>
+  <li><b>By hand:</b> <span class="ui">Updates</span> shows the latest release, whether yours is up to date, the release notes, and <span class="ui">Download</span>.</li>
+  <li>After updating, AITool checks the new version really was installed, and says so if not.</li>
+  <li>Builds you make yourself (version <code>3.x.0</code>) aren't offered updates, because their number can't be compared.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="files">15. Files and folders</h2>
+<table>
+  <tr><th>Where</th><th>What</th></tr>
+  <tr><td><code>C:\AI Tool</code></td><td>AITool itself (wherever you installed it).</td></tr>
+  <tr><td><code>C:\AI Tool\_Settings\AITool.Settings.JSON</code></td><td>All settings. <b>Contains your keys and passwords: never share it.</b></td></tr>
+  <tr><td><code>_Settings\Logs</code></td><td>One Log file per day.</td></tr>
+  <tr><td><code>_Settings\Backups</code></td><td>Weekly settings backups (or the folder you chose).</td></tr>
+  <tr><td><code>_Settings\*.SQLITE3</code></td><td>The History database.</td></tr>
+  <tr><td><code>_Settings\SizeRecords</code></td><td>Copies of the pictures behind each object's size records.</td></tr>
+  <tr><td><code>_Settings\MarkedFalseAlerts.csv</code></td><td>Pictures marked as wrongly relevant.</td></tr>
+  <tr><td>Mask files (<code>*.bmp</code>)</td><td>Each camera's image mask, and object masks (e.g. <code>Gate_1920x1080.obj-car.bmp</code>).</td></tr>
+  <tr><td><code>C:\AI Tool\Scripts</code></td><td>The scripts and their HOW-TOs.</td></tr>
+  <tr><td><code>C:\AI Tool\Help</code></td><td>This Help.</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="tips">16. Getting good results</h2>
+<ul>
+  <li><b>Use a good model.</b> A bigger model (YOLOv8 Medium, or ipcam-general) makes far more difference than any setting. Very small models miss people and see "people" in rain.</li>
+  <li><b>Start with fairly low confidence limits</b> (e.g. 50%), mark wrong alerts for a week, then raise them using the Size Report and Alert Report.</li>
+  <li><b>Set size limits per camera.</b> A Max stops rain and cobwebs near the lens (they make huge "people"); a Min stops far-off specks. Size Learning does this for you.</li>
+  <li><b>Mask trouble spots</b>: a road for cars only (object mask), a swaying hedge for people only, a neighbour's garden for everything.</li>
+  <li><b>Use dynamic masking</b> for parked cars, so a car that's been there all day doesn't keep alerting.</li>
+  <li><b>Different day and night limits</b>: list the object twice with different times.</li>
+  <li><b>Rain at night</b> is mostly the camera's infrared light bouncing off raindrops near the lens. A separate infrared light away from the camera helps a lot, and so does keeping spiders' webs off it.</li>
+  <li><b>Keep phone alerts for the surest detections</b> with the Alert Confidence script.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="trouble">17. Troubleshooting</h2>
+
+<h4>Nothing appears in History</h4>
+<ul>
+  <li>Check Blue Iris is saving pictures into the folder (look in it while you trigger a camera).</li>
+  <li>Check the folder is the Default Input Path, or the camera's Input Folder. The Log says "Path does not exist" and where it's set if not.</li>
+  <li>Check the camera's <span class="ui">Input file begins with</span> matches the start of the pictures' names.</li>
+  <li>Check the camera is enabled, and not paused.</li>
+</ul>
+
+<h4>Pictures appear but nothing is found</h4>
+<ul>
+  <li>Check the AI server with <span class="ui">Test</span> (Edit AI Server) and in its dashboard.</li>
+  <li>Look at <span class="ui">Prediction Details</span>: it says why each object was turned down (confidence, size, mask, time, not in the list).</li>
+  <li>A camera's own Min % (Prediction Tolerances) applies to every object, and can stop distant people.</li>
+</ul>
+
+<h4>AI server errors or time-outs</h4>
+<ul>
+  <li>Check the server is running and its Object Detection module is started.</li>
+  <li>A slow server (e.g. a large model on a small computer) may need a longer Timeout, or more servers to share the work.</li>
+  <li>When a server fails, AITool sends the picture to another ("Putting image back in queue" in the Log).</li>
+</ul>
+
+<h4>Alerts aren't confirmed or cancelled in Blue Iris</h4>
+<ul>
+  <li>Check the BlueIris Server Name, and that the address shown underneath is right.</li>
+  <li>Check the Default Credentials are a Blue Iris user with administrator rights.</li>
+  <li>Check the camera's BI Camera Name matches Blue Iris's short name.</li>
+  <li>Use <span class="ui">Test</span> in the Actions window and look in the Log.</li>
+</ul>
+
+<h4>"AITool is already running"</h4>
+<p>Only one AITool can run at once. Close the other copy (check the tray). If AITool runs as a service, opening it offers to stop the service.</p>
+
+<h4>A picture won't open, or "Image is corrupt"</h4>
+<p>Blue Iris occasionally writes a damaged picture. AITool tries it a few times, then skips it with a Log line. No action is needed.</p>
+
+<h4 id="trouble-restore">Getting settings back</h4>
+<p>Settings tab &gt; Other settings &gt; Backup folder &gt; <span class="ui">Open</span>, and <span class="ui">Import...</span> one of the weekly backups.</p>
+
+<h4>Asking for help</h4>
+<p>Say what you expected and what happened, with the Log lines around it (History &gt; right-click &gt; Locate in log helps). <b>Blank out anything that looks like a password, token or key</b> first, and never send the settings file.</p>
+
+<!-- ============================================================ -->
+<h2 id="links">18. More help</h2>
+<ul>
+  <li>This version: <code>github.com/Tinbum1/bi-aidetection</code>, with Releases (downloads), CHANGES.md (every change) and Issues (report a problem). In AITool: Updates &gt; Report Issue / AITool on GitHub.</li>
+  <li>The original community thread: IP Cam Talk, <i>"[tool] [tutorial] Free AI Person Detection for Blue Iris"</i>.</li>
+  <li>CodeProject.AI Server: codeproject.com, and its own dashboard's help.</li>
+  <li>Blue Iris: its own Help (Help &gt; Help in Blue Iris).</li>
+</ul>
+
+<footer>AITool Help &middot; for AITool version 3 &middot; With thanks to GentlePumpkin, VorlonCD and everyone who has contributed to AITool. <a href="#top">Back to the top</a></footer>
+
+</main>
+</div>
+</body>
+</html>

@@ -214,12 +214,33 @@ namespace AITool
                 };
                 btOther.Click += (o, a) => this.ShowOtherSettings();
                 this.toolTip1.SetToolTip(btOther, "History days, location for dusk and dawn, tick sound, text size");
+                //and "Help" (patch 45): AITool's Help, also from the tray menu and with F1
+                System.Windows.Forms.Button btHelp = new System.Windows.Forms.Button
+                {
+                    Text = "Help",
+                    Size = this.bt_CheckUpdates.Size,
+                    Margin = this.bt_CheckUpdates.Margin,
+                    UseVisualStyleBackColor = true
+                };
+                btHelp.Click += (o, a) => this.ShowHelp();
+                this.toolTip1.SetToolTip(btHelp, "AITool's Help: how it works, setting it up, and every setting (F1)");
+                if (this.TraycontextMenuStrip != null)
+                    this.TraycontextMenuStrip.Items.Insert(Math.Max(0, this.TraycontextMenuStrip.Items.Count - 1), new ToolStripMenuItem("Help", null, (o, a) => this.ShowHelp()));
+                this.KeyPreview = true;
+                this.KeyDown += (o, a) =>
+                {
+                    if (a.KeyCode == Keys.F1 && a.Modifiers == Keys.None)
+                    {
+                        a.Handled = true;
+                        this.ShowHelp();
+                    }
+                };
 
                 //The buttons along the bottom of the Settings tab each get a column of the same width, so
                 //they're evenly spaced: Reset, Updates, Scripts, Other settings, Save
                 if (this.bt_CheckUpdates.Parent is TableLayoutPanel tlp)
                 {
-                    List<System.Windows.Forms.Control> buttons = new List<System.Windows.Forms.Control> { this.button3, this.bt_CheckUpdates, btScripts, btOther, this.BtnSettingsSave };
+                    List<System.Windows.Forms.Control> buttons = new List<System.Windows.Forms.Control> { this.button3, this.bt_CheckUpdates, btScripts, btOther, btHelp, this.BtnSettingsSave };
                     tlp.SuspendLayout();
                     foreach (System.Windows.Forms.Control b in buttons)
                         if (b.Parent == tlp)
@@ -256,6 +277,19 @@ namespace AITool
         }
 
         private static string ScriptsFolder => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Scripts");
+
+        //AITool's Help (patch 45): Help\AITool-Help.html in the program's folder, opened in the web browser
+        private static string HelpFile => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Help", "AITool-Help.html");
+
+        public void ShowHelp()
+        {
+            if (!File.Exists(HelpFile))
+            {
+                MessageBox.Show(this, $"The Help isn't in {Path.GetDirectoryName(HelpFile)}.\r\n\r\nIt comes with AITool from version 3.19: reinstall AITool to get it.", "AITool Help", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            Global.OpenWithWindows(HelpFile);
+        }
 
         private void RunScript(string fileName)
         {
@@ -435,9 +469,13 @@ namespace AITool
                 System.Windows.Forms.Button btSvcRemove = new System.Windows.Forms.Button { Text = "Remove...", AutoSize = true, Height = 26 };
                 void ServiceText()
                 {
+                    WindowsService.Refresh();
                     bool installed = WindowsService.IsInstalled;
+                    bool ours = installed && WindowsService.IsOurs;
                     lbService.Text = "Now: " + WindowsService.StateText();
-                    btSvcInstall.Enabled = !installed;
+                    //a service made another way (e.g. NSSM) can be switched over to AITool's own
+                    btSvcInstall.Text = installed && !ours ? "Switch..." : "Install...";
+                    btSvcInstall.Enabled = !ours;
                     btSvcRemove.Enabled = installed;
                 }
                 ServiceText();
@@ -445,13 +483,19 @@ namespace AITool
                 t.Controls.Add(Row(btSvcInstall, btSvcRemove, lbService), 1, 15);
                 t.Controls.Add(Note("Runs AITool in the background as a Windows service (like Blue Iris's), so it starts with Windows before anyone logs in and carries on when you log off. " +
                     "A service has no window: see History and cameras on the phone page, and the Log. To use the window, open AITool as usual: it offers to stop the service, and to start it again when you close it. " +
-                    "It runs as Windows' own System account, so it can't see mapped network drives (use \\\\computer\\share paths instead). Windows asks for permission to install or remove it.", System.Drawing.Color.DimGray), 1, 16);
+                    "A new service runs as Windows' own System account, so it can't see mapped network drives (use \\\\computer\\share paths instead, or set your own account in Services > AITool > Log On). " +
+                    "If you already have an AITool service made another way (e.g. with NSSM), Switch... changes it to AITool's own, keeping the account it logs on as. Windows asks for permission to install, switch or remove it.", System.Drawing.Color.DimGray), 1, 16);
                 btSvcInstall.Click += (o, a) =>
                 {
-                    if (MessageBox.Show(f, "Install AITool as a Windows service?\r\n\r\n" +
-                        "It will start with Windows (before anyone logs in) and run in the background with no window.\r\n\r\n" +
-                        "Windows will ask for permission. This AITool then closes, and the service starts in its place.",
-                        "Windows service", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                    string question = WindowsService.IsInstalled
+                        ? $"You already have a Windows service for AITool ('{WindowsService.Name}'), set up with {WindowsService.ProgramName}.\r\n\r\n" +
+                          "Switch it to AITool's own service? It keeps the account it logs on as" + (WindowsService.Account.IsNotEmpty() ? $" ({WindowsService.Account})" : "") + " and still starts with Windows. " +
+                          $"{WindowsService.ProgramName} itself isn't deleted.\r\n\r\n" +
+                          "Windows will ask for permission. This AITool then closes, and the service starts in its place."
+                        : "Install AITool as a Windows service?\r\n\r\n" +
+                          "It will start with Windows (before anyone logs in) and run in the background with no window.\r\n\r\n" +
+                          "Windows will ask for permission. This AITool then closes, and the service starts in its place.";
+                    if (MessageBox.Show(f, question, "Windows service", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                         return;
                     if (!WindowsService.Install(Environment.ProcessPath ?? Application.ExecutablePath, Environment.ProcessId))
                         return;
@@ -1073,10 +1117,11 @@ namespace AITool
                         this.notifyIcon.ShowBalloonTip(20000, "AITool update", this.UpdateAvailableText + " Click here to see it.", ToolTipIcon.Info);
                     return;
                 }
-                //list what's new in it (the "What's new" part of the release page), if the release has one
-                string whatsNew = Frm_UpdateCheck.WhatsNew(release);
+                //list what's new (the "What's new" part of the release pages): in every release since this one, if
+                //some were missed
+                string whatsNew = await Frm_UpdateCheck.WhatsNewSinceAsync(cur, release);
                 if (!string.IsNullOrEmpty(whatsNew))
-                    whatsNew = "\r\n\r\nWhat's new:\r\n\r\n" + whatsNew;
+                    whatsNew = (whatsNew.StartsWith("In ") ? $"\r\n\r\nWhat's new since {cur.Major}.{cur.Minor}:\r\n\r\n" : "\r\n\r\nWhat's new:\r\n\r\n") + whatsNew;
                 DialogResult r = MessageBox.Show(this, this.UpdateAvailableText + whatsNew + "\r\n\r\nYes: Download and install\r\n(AITool closes while the installer runs; your settings, cameras and history are kept)\r\n\r\nNo: Remind me at the next check\r\n\r\nCancel: Skip this version", "AITool update", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Information);
                 if (r == DialogResult.Yes)
                     await this.DownloadAndInstallUpdateAsync(release, latest);
