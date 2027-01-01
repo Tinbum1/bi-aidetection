@@ -7,6 +7,7 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 - **Run AITool as a Windows service (patch 44):** Other settings > Windows service > Install... runs AITool in the background like Blue Iris's service: it starts with Windows before anyone logs in and keeps going when you log off. Opening AITool while the service runs offers to stop the service (and to start it again when you close AITool). An existing AITool service made with NSSM is recognised, whatever it's called, and Switch... changes it to AITool's own, keeping its account.
 - **Help (patch 45):** a Help like Blue Iris's, with AITool's history, how it works, first-time set-up and every setting in full. Open it with the Help button (Settings tab), the tray menu or F1; the installer can open it at the end (ticked the first time, then remembered).
 - **Update message covers missed releases (patch 41):** if you skipped some updates, the update message lists what's new in each release since your version, not just the newest.
+- **No more pictures checked twice, or lost (patch 39):** when two pictures arrived together, the first could be skipped completely (so it never alerted) and the second sent to the AI twice. Each picture is now checked once.
 
 ## All changes
 
@@ -552,6 +553,17 @@ queue, that worker stopped handling new pictures. Now a picture
 that can't be read is tried 4 more times, a quarter of a second
 apart (in case Blue Iris is still writing it), then skipped with
 an "Image is corrupt" line in the Log.
+
+Pictures could also be checked twice, and the one before them lost.
+The picture queue kept the picture it was handling in one variable
+for the whole loop, and the task that checks it only read that
+variable when it started, a moment later. When two pictures arrived
+together (e.g. a burst from one camera), the loop had already moved
+on to the second, so the task checked the second picture: it was
+sent to the AI twice (History kept one; "File already existed in
+dictionary" in a debug log), and the first was never checked at
+all, so it could never alert. A picture sent back after a server
+error could also be the wrong one. Each picture now has its own.
 
 ### Patch 40: Size learning
 

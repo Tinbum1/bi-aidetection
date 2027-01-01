@@ -1455,7 +1455,7 @@ namespace AITool
             {
                 //Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
 
-                ClsImageQueueItem CurImg;
+                //(the picture being handled is declared INSIDE the loop below: see TryDequeue)
 
                 DateTime LastCleanDupesTime = DateTime.MinValue;
 
@@ -1488,7 +1488,11 @@ namespace AITool
 
                             //get the next image
 
-                            if (ImageProcessQueue.TryDequeue(out CurImg))
+                            //CurImg is a NEW variable for each picture. It used to be one variable for the whole loop, shared
+                            //with the detection task started below, which only reads it when it starts running: if the next
+                            //picture was taken from the queue in that moment, the task checked THAT picture instead, so it
+                            //was checked twice and the one before it never was (and a retry could re-queue the wrong one).
+                            if (ImageProcessQueue.TryDequeue(out ClsImageQueueItem CurImg))
                             {
                                 if (CurRunningDetectTasks > 1)
                                 {
