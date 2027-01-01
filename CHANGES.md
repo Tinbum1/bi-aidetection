@@ -4,10 +4,9 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 
 ## Latest changes
 
-- **Run AITool as a Windows service (patch 44):** Other settings > Windows service > Install... runs AITool in the background like Blue Iris's service: it starts with Windows before anyone logs in and keeps going when you log off. Opening AITool while the service runs offers to stop the service, and closing the window asks whether to keep running as a service. An existing AITool service made with NSSM is recognised, whatever it's called, and Switch... changes it to AITool's own, keeping its account.
-- **Help (patch 45):** a Help like Blue Iris's, with AITool's history, how it works, first-time set-up and every setting in full. Open it with the Help button (Settings tab), the tray menu or F1; the installer can open it at the end (ticked the first time, then remembered).
-- **Update message covers missed releases (patch 41):** if you skipped some updates, the update message lists what's new in each release since your version, not just the newest.
-- **No more pictures checked twice, or lost (patch 39):** when two pictures arrived together, the first could be skipped completely (so it never alerted) and the second sent to the AI twice. Each picture is now checked once.
+- **Service close question fixed (patch 44):** closing AITool only asks about keeping it running as a service when that service is set to start with Windows (not Manual or Disabled), and the question names the service.
+- **Window opens as you left it (patch 44):** while running as a service, AITool no longer saves its unseen window's size, position and History columns over yours.
+- **No hidden questions when NSSM stops AITool (patch 44):** "Stop and close AI Tool?" is never asked when AITool is closed by a service manager or another program, where nobody could answer it.
 
 ## All changes
 
@@ -682,10 +681,12 @@ Only one AITool can run, so opening AITool while the service runs
 asks: Yes: stop the service and open AITool here, or No: leave the
 service running.
 Closing AITool (the X, or Exit in the tray menu) while the service
-is set up but stopped asks: Yes: close this window and start the
+is stopped, and set to start with Windows (Automatic), asks (naming
+the service): Yes: close this window and start the
 service; No: close AITool completely (the service starts again with
 Windows); Cancel: don't close. It replaces "Stop and close AI
-Tool?" then. (If AITool was started at log in by Start with
+Tool?" then. A service set to Manual or Disabled isn't asked about.
+(If AITool was started at log in by Start with
 Windows, it just doesn't open; Install turns Start with Windows
 off.) Remove... takes the service away again.
 The installer stops any AITool service (AITool's own or e.g. NSSM's)
@@ -702,6 +703,13 @@ account it logs on as (and its saved password); NSSM isn't deleted.
 Until you switch, the NSSM service still works: AITool notices it's
 been started by a service and doesn't ask anything, and opening
 AITool while it runs offers to stop it, as above.
+Under NSSM, AITool isn't asked anything when NSSM closes it. But
+NSSM only waits about 1.5 seconds before forcing a program shut,
+which is too short for AITool to finish saving ("Program did not
+shutdown gracefully" in the Log when it's next opened). Switch...
+fixes that (AITool's own service allows up to a minute), or give
+NSSM longer: nssm set <name> AppStopMethodWindow 30000 (in an
+administrator PowerShell, with the full path to nssm.exe).
 
 ### Patch 45: Help
 

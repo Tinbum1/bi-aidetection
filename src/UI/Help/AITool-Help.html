@@ -530,13 +530,14 @@
 <ul>
   <li>There's no window. Use the <a href="#phone">phone page</a> and the Log. Anything AITool would normally ask about (like an update it found) goes in the Log.</li>
   <li><b>To use the window</b>, open AITool as usual. Only one AITool can run, so it asks: <i>Yes: stop the service and open AITool here</i>, or <i>No: leave it running</i>.</li>
-  <li><b>Closing the window</b> (the X, or Exit in the tray menu) while the service is stopped asks whether to keep AITool running as a service: <i>Yes</i> closes the window and starts the service (Windows asks for permission), <i>No</i> closes AITool completely (the service starts again when Windows next starts), and <i>Cancel</i> keeps the window open.</li>
+  <li><b>Closing the window</b> (the X, or Exit in the tray menu) while the service is stopped, and set to start with Windows (Automatic), asks whether to keep AITool running as a service: <i>Yes</i> closes the window and starts the service (Windows asks for permission), <i>No</i> closes AITool completely (the service starts again when Windows next starts), and <i>Cancel</i> keeps the window open. A service you've set to Manual or Disabled in Services isn't asked about: it only runs when you start it.</li>
   <li>Updates: the installer stops the service, updates AITool and starts it again.</li>
 </ul>
 <h4>Things to know</h4>
 <ul>
   <li>A new service runs as Windows' own <i>System</i> account, which can't see mapped network drives (like <code>Z:</code>). Use <code>\\computer\share</code> paths, or set your own account in Services &gt; AITool &gt; Log On.</li>
   <li>Already run AITool as a service with a tool such as NSSM? AITool recognises it, whatever it's called. The button then says <span class="ui">Switch...</span>: it changes it to AITool's own service, keeping its account. You can also keep using NSSM.</li>
+  <li><b>NSSM users:</b> NSSM only waits about 1.5 seconds for a program to close before forcing it shut, which isn't long enough for AITool to finish saving (the Log then says "Program did not shutdown gracefully" when AITool is next opened). Use <span class="ui">Switch...</span> (AITool's own service allows up to a minute), or give NSSM longer, in an administrator PowerShell: <code>&amp; "C:\path\to\nssm.exe" set AITool AppStopMethodWindow 30000</code>.</li>
   <li><span class="ui">Remove...</span> takes the service away. Uninstalling AITool removes it too.</li>
 </ul>
 

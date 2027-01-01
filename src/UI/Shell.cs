@@ -5275,17 +5275,20 @@ namespace AITool
             }
 
 
-            //Closed by hand (the X, or Exit in the tray menu) while an AITool Windows service is set up but stopped (e.g.
-            //stopped to open this window): ask whether to keep AITool running as the service. This question also
-            //does the job of "Stop and close AI Tool?" (Cancel keeps the window open), so that isn't asked as well.
+            //Closed by hand (the X, or Exit in the tray menu) while an AITool Windows service that starts with Windows
+            //(Automatic) is stopped (e.g. stopped to open this window): ask whether to keep AITool running as the
+            //service. A Manual or Disabled service isn't asked about: it's only run when you choose to.
+            //This question also does the job of "Stop and close AI Tool?" (Cancel keeps the window open), so that
+            //isn't asked as well.
             bool askedAboutService = false;
             if (!Global.IsService && !Restart && !ResetSettings && !CloseImmediately &&
                 (e.CloseReason == CloseReason.UserClosing || e.CloseReason == CloseReason.ApplicationExitCall) &&
-                WindowsService.GetState() == WindowsService.Stopped)
+                WindowsService.GetState() == WindowsService.Stopped && WindowsService.StartsWithWindows)
             {
                 askedAboutService = true;
+                string which = $"the Windows service '{WindowsService.Name}'" + (WindowsService.IsOurs ? "" : $" (set up with {WindowsService.ProgramName})");
                 DialogResult r = MessageBox.Show(this,
-                    "Keep AITool running in the background as a Windows service?\r\n\r\n" +
+                    $"Keep AITool running in the background as {which}?\r\n\r\n" +
                     "Yes: Close this window and start the service\r\n(Windows will ask for permission)\r\n\r\n" +
                     "No: Close AITool completely\r\n(the service starts again when Windows next starts)\r\n\r\n" +
                     "Cancel: Don't close",
@@ -5301,7 +5304,9 @@ namespace AITool
 
             try
             {
-                if (!askedAboutService && !Restart && !ResetSettings && !CloseImmediately && e.CloseReason != CloseReason.WindowsShutDown && AppSettings.Settings.close_instantly <= 0) //if it's either enabled or not set  -1 = not set | 0 = ask for confirmation | 1 = don't ask
+                //(not as a service, e.g. when NSSM closes it to stop the service: nobody could answer, and it would wait
+                //until NSSM forced it shut; and not when another program closes it: "TaskManagerClosing")
+                if (!Global.IsService && !askedAboutService && !Restart && !ResetSettings && !CloseImmediately && e.CloseReason != CloseReason.WindowsShutDown && e.CloseReason != CloseReason.TaskManagerClosing && AppSettings.Settings.close_instantly <= 0) //if it's either enabled or not set  -1 = not set | 0 = ask for confirmation | 1 = don't ask
                 {
                     using (var form = new InputForm($"Stop and close AI Tool?", "AI Tool", false))
                     {

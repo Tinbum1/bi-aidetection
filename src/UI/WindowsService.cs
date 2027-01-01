@@ -326,6 +326,33 @@ namespace AITool
         //The account it logs on as (LocalSystem, or e.g. .\Nick Kay)
         public static string Account => ReadServiceValue("ObjectName");
 
+        //How it starts (the service's "Start" value): 2 = Automatic (with Windows), 3 = Manual, 4 = Disabled
+        public static int StartType
+        {
+            get
+            {
+                int.TryParse(ReadServiceValue("Start"), out int v);
+                return v;
+            }
+        }
+
+        //True when it starts with Windows by itself (Automatic, or Automatic (Delayed Start))
+        public static bool StartsWithWindows => StartType == 2;
+
+        public static string StartTypeText
+        {
+            get
+            {
+                switch (StartType)
+                {
+                    case 2: return "it starts with Windows";
+                    case 3: return "set to Manual: it only starts when started";
+                    case 4: return "Disabled";
+                    default: return "";
+                }
+            }
+        }
+
         //True when the service is AITool's own (this AITool.exe with --service), not e.g. one made with NSSM
         public static bool IsOurs
         {
@@ -358,7 +385,7 @@ namespace AITool
             switch (GetState())
             {
                 case NotInstalled: return "not installed";
-                case Stopped: s = "installed, stopped (it starts with Windows)"; break;
+                case Stopped: s = $"installed, stopped ({StartTypeText})"; break;
                 case Running: s = "running"; break;
                 case StartPending: s = "starting"; break;
                 case StopPending: s = "stopping"; break;
