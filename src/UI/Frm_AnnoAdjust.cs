@@ -16,6 +16,7 @@ namespace AITool
         public Frm_AnnoAdjust()
         {
             InitializeComponent();
+            Global_GUI.MakeFixedSize(this);   //nothing here can stretch, so no maximise / no dragging bigger
         }
 
         private void linkLabel1_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)

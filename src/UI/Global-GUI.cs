@@ -710,6 +710,16 @@ namespace AITool
             return ret;
         }
 
+        /// <summary>
+        /// For small option windows with nothing that can stretch: a normal fixed dialog (no maximise button, can't be
+        /// dragged bigger), so it never shows a big empty area. RestoreWindowState then only restores where it was.
+        /// </summary>
+        public static void MakeFixedSize(Form Frm)
+        {
+            Frm.FormBorderStyle = FormBorderStyle.FixedDialog;
+            Frm.MaximizeBox = false;
+        }
+
         public static void RestoreWindowState(Form Frm)
         {
 
@@ -730,6 +740,14 @@ namespace AITool
                 //============================================================================================================
                 //No reliable way of detecting if a screen has been turned off!   This will only detect if fully disconnected
                 //============================================================================================================
+
+                //a fixed-size window keeps its own size: only its position is restored
+                bool fixedSize = Frm.FormBorderStyle != FormBorderStyle.Sizable && Frm.FormBorderStyle != FormBorderStyle.SizableToolWindow;
+                if (fixedSize)
+                {
+                    SavSize = Frm.Size;
+                    SavMaximized = false;
+                }
 
                 Rectangle tstrect = new Rectangle(SavLocation, SavSize);
                 if (!SavLocation.IsEmpty && SavLocation.X > 0 && IsVisibleOnAnyScreen(tstrect))

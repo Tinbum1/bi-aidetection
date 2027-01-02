@@ -17,6 +17,7 @@ namespace AITool
         public Frm_MQTTSettings()
         {
             this.InitializeComponent();
+            Global_GUI.MakeFixedSize(this);   //nothing here can stretch, so no maximise / no dragging bigger
         }
 
         private void btnSave_Click(object sender, EventArgs e)

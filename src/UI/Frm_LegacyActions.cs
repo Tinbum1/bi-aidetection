@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 
 using static AITool.AITOOL;
@@ -21,8 +22,102 @@ namespace AITool
 
         private void Frm_LegacyActions_Load(object sender, EventArgs e)
         {
-            Global_GUI.RestoreWindowState(this);
+            //Set up (and anchor) at the designed size, THEN restore the saved size, so everything stretches to it
             this.SetUpNotifyServices();
+            this.SetUpStretch();
+            Global_GUI.RestoreWindowState(this);
+            this.ApplyVerticalFill();
+            this.panel1.Resize += (o, a) => this.ApplyVerticalFill();
+        }
+
+        //---- Fill the window when it's made bigger or maximised ----
+        //The sections and long boxes widen, controls on the right stay on the right, and the Trigger / Cancel URL boxes
+        //share any extra height (the rows below them move down).
+        private readonly Dictionary<Control, Rectangle> BaseBounds = new Dictionary<Control, Rectangle>();
+        private readonly List<Control> HiddenSections = new List<Control>();
+        private int BaseContentBottom = 0;
+
+        private void SetUpStretch()
+        {
+            try
+            {
+                int w = this.panel1.ClientSize.Width;
+                foreach (Control c in this.panel1.Controls)
+                {
+                    if (c is GroupBox gb && c.Left < 40 && c.Right > w - 60)
+                    {
+                        gb.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+                        this.StretchInside(gb);
+                    }
+                    else if (c == this.tb_network_folder || c == this.tb_RunExternalProgram || c == this.tb_Sounds)
+                        c.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+                    else if (c.Left > w * 0.55)
+                        c.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+                }
+
+                foreach (Control c in this.panel1.Controls)
+                    this.BaseBounds[c] = c.Bounds;
+                this.BaseContentBottom = this.panel1.Controls.Cast<Control>()
+                    .Where(c => !this.HiddenSections.Contains(c))
+                    .Select(c => c.Bottom).DefaultIfEmpty(0).Max();
+            }
+            catch (Exception ex)
+            {
+                Log($"Debug: Camera Actions layout: {ex.Msg()}");
+            }
+        }
+
+        //Inside a section: the box on the left of each row widens; labels and boxes further right stay on the right
+        private void StretchInside(GroupBox gb)
+        {
+            int w = gb.ClientSize.Width;
+            foreach (Control c in gb.Controls)
+            {
+                if (c is TextBox tb && tb.Dock == DockStyle.None && c.Left < w * 0.33 && c.Right < w * 0.45)
+                    c.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+                else if (c.Left > w * 0.33 && (c.Anchor & AnchorStyles.Right) == 0)
+                    c.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            }
+        }
+
+        private void ApplyVerticalFill()
+        {
+            try
+            {
+                if (this.BaseBounds.Count == 0 || !this.BaseBounds.ContainsKey(this.groupBoxUrlTrigger) || !this.BaseBounds.ContainsKey(this.groupBoxUrlCancel))
+                    return;
+                int scroll = this.panel1.AutoScrollPosition.Y;   //0, or negative when scrolled down
+                int extra = Math.Max(0, this.panel1.ClientSize.Height - this.BaseContentBottom - 8);
+                int half = extra / 2;
+                Rectangle trig = this.BaseBounds[this.groupBoxUrlTrigger];
+                Rectangle canc = this.BaseBounds[this.groupBoxUrlCancel];
+
+                this.panel1.SuspendLayout();
+                foreach (KeyValuePair<Control, Rectangle> kv in this.BaseBounds)
+                {
+                    Control c = kv.Key;
+                    Rectangle b = kv.Value;
+                    if (c == this.groupBoxUrlTrigger)
+                    {
+                        c.Top = b.Top + scroll;
+                        c.Height = b.Height + half;
+                    }
+                    else if (c == this.groupBoxUrlCancel)
+                    {
+                        c.Top = b.Top + half + scroll;
+                        c.Height = b.Height + extra - half;
+                    }
+                    else if (b.Top >= canc.Bottom - 2)
+                        c.Top = b.Top + extra + scroll;
+                    else if (b.Top >= trig.Bottom - 2)
+                        c.Top = b.Top + half + scroll;
+                }
+                this.panel1.ResumeLayout();
+            }
+            catch (Exception ex)
+            {
+                Log($"Debug: Camera Actions layout: {ex.Msg()}");
+            }
         }
 
         /// <summary>
@@ -73,6 +168,7 @@ namespace AITool
                 if (!NotifyServices.MqttInUse) hide.Add(this.groupBoxMQTT);
                 if (hide.Count > 0)
                     NotifyServices.HideAndClose(this.groupBoxTelegram.Parent, hide.ToArray());
+                this.HiddenSections.AddRange(hide);
             }
             catch (Exception ex)
             {

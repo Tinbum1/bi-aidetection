@@ -17,6 +17,7 @@ namespace AITool
         public Frm_Pause()
         {
             InitializeComponent();
+            Global_GUI.MakeFixedSize(this);   //nothing here can stretch, so no maximise / no dragging bigger
         }
 
         private void Frm_Pause_Load(object sender, EventArgs e)

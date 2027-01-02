@@ -15,6 +15,7 @@ namespace AITool
         public Frm_PredSizeLimits()
         {
             InitializeComponent();
+            Global_GUI.MakeFixedSize(this);   //nothing here can stretch, so no maximise / no dragging bigger
         }
 
         private void BtnSave_Click(object sender, EventArgs e)

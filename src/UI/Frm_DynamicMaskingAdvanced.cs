@@ -8,6 +8,7 @@ namespace AITool
         public Frm_DynamicMaskingAdvanced()
         {
             this.InitializeComponent();
+            Global_GUI.MakeFixedSize(this);   //nothing here can stretch, so no maximise / no dragging bigger
         }
 
         private void numSmallObjMax_Leave(object sender, EventArgs e)

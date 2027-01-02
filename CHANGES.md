@@ -7,7 +7,7 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 - **Help: colours explained:** a new "Colours at a glance" section says what every colour means: boxes on pictures, History, cameras, Relevant Objects, AI servers, Prediction Details, Dynamic Mask Detail (static and dynamic masks), the Log and the phone page. It also corrects which colour a relevant box is (red by default, not green).
 - **Phone page tidy-up (patch 46):** the filters' Apply button is blue so it stands out, Firefox no longer shows a useless scroll bar when viewing a picture, Apply can always be reached on a short window, and the Vehicles filter (phone and History tab) has "Vehicle" for ipcam-general.
 - **Only the notification services you use (patch 47):** Telegram, Pushover and MQTT only show on the camera screens once they're set up; MQTT's server is now on the Settings page; each service can use "Same objects as the camera" instead of its own list; and unused lists aren't saved, so the settings file is smaller.
-- **Objects servers find, part 2 (patch 48):** objects a server returns (e.g. Amazon, FedEx, UPS from a delivery model running on the CodeProject.AI server) are remembered and no longer hidden; each AI server has an "Also finds" box for objects it hasn't returned yet; and Relevant Objects has Remove... to permanently remove objects no AI server can find, from one list or every camera's lists. Also: Add Defaults lines up with the other buttons, and the hidden and Remove buttons no longer disappear off a narrow window. And each camera's "last picture" copy no longer fails with "being used by another process", and is refreshed hourly for every camera.
+- **Objects servers find, part 2 (patch 48):** objects a server returns (e.g. Amazon, FedEx, UPS from a delivery model running on the CodeProject.AI server) are remembered and no longer hidden; each AI server has an "Also finds" box for objects it hasn't returned yet; and Relevant Objects has Remove... to permanently remove objects no AI server can find, from one list or every camera's lists. Also: Add Defaults lines up with the other buttons, and the hidden and Remove buttons no longer disappear off a narrow window. And each camera's "last picture" copy no longer fails with "being used by another process", and is refreshed hourly for every camera. Camera Actions fills the window when maximised, and small option windows have a fixed size.
 
 ## All changes
 
@@ -827,6 +827,12 @@ process" when two pictures from the same camera were analysed at
 once; it's now written safely, and a picture that's busy is simply
 tried again later. It's also refreshed once an hour for EACH camera:
 one shared timer meant most cameras' copies were rarely updated.
+Also: the Camera Actions window fills the window when it's made
+bigger or maximised (the sections and long boxes widen, and the
+Trigger and Cancel URL boxes get taller). Small option windows with
+nothing to stretch (Pause, MQTT Settings, Prediction Tolerances,
+Advanced dynamic masking, Annotation Adjust) now have a fixed size
+instead of showing a big empty area when maximised.
 
 ### Optional extras (not in the releases)
 
