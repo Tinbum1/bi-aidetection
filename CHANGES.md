@@ -4,10 +4,10 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 
 ## Latest changes
 
-- **Help: colours explained:** a new "Colours at a glance" section says what every colour means: boxes on pictures, History, cameras, Relevant Objects, AI servers, Prediction Details, Dynamic Mask Detail (static and dynamic masks), the Log and the phone page. It also corrects which colour a relevant box is (red by default, not green).
-- **Phone page tidy-up (patch 46):** the filters' Apply button is blue so it stands out, Firefox no longer shows a useless scroll bar when viewing a picture, Apply can always be reached on a short window, and the Vehicles filter (phone and History tab) has "Vehicle" for ipcam-general.
-- **Only the notification services you use (patch 47):** Telegram, Pushover and MQTT only show on the camera screens once they're set up; MQTT's server is now on the Settings page; each service can use "Same objects as the camera" instead of its own list; and unused lists aren't saved, so the settings file is smaller.
-- **Objects servers find, part 2 (patch 48):** objects a server returns (e.g. Amazon, FedEx, UPS from a delivery model running on the CodeProject.AI server) are remembered and no longer hidden; each AI server has an "Also finds" box for objects it hasn't returned yet; and Relevant Objects has Remove... to permanently remove objects no AI server can find, from one list or every camera's lists. Also: Add Defaults lines up with the other buttons, and the hidden and Remove buttons no longer disappear off a narrow window. And each camera's "last picture" copy no longer fails with "being used by another process", and is refreshed hourly for every camera. Camera Actions fills the window when maximised, and small option windows have a fixed size.
+- **Objects servers find, part 2 (patch 48):** objects a server returns (e.g. Amazon, FedEx, UPS from a delivery model running on the CodeProject.AI server) are remembered and no longer hidden; each AI server has an "Also finds" box for objects it hasn't returned yet; and Relevant Objects has Remove... to permanently remove objects no AI server can find, from one list or every camera's lists.
+- **Notification services, finished off (patch 47):** Telegram only shows once both the token and a chat ID are filled in, and Pushover once both keys are; "Same objects as the camera" now sits next to each Triggering Objects link; and new cameras always start with it ticked.
+- **Windows:** Camera Actions fills the window when maximised (wider sections, taller URL boxes); small option windows have a fixed size; Add Defaults lines up with the other buttons; and the hidden and Remove buttons no longer disappear off a narrow Relevant Objects window.
+- **Fix:** each camera's "last picture" copy no longer fails with "being used by another process", and is refreshed hourly for every camera, not just one.
 
 ## All changes
 
