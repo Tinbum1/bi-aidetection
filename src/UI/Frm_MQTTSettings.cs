@@ -32,6 +32,12 @@ namespace AITool
 
         private async void btTest_ClickAsync(object sender, EventArgs e)
         {
+            if (this.cam == null)
+            {
+                MessageBox.Show("Add a camera first: the test message is sent as one of your cameras.", "MQTT test", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
             this.btTest.Enabled = false;
             this.btnSave.Enabled = false;
             this.btnCancel.Enabled = false;

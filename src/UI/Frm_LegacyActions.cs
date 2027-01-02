@@ -17,9 +17,83 @@ namespace AITool
             this.InitializeComponent();
         }
 
+        private CheckBox cbTelegramSame, cbPushoverSame, cbMQTTSame;
+
         private void Frm_LegacyActions_Load(object sender, EventArgs e)
         {
             Global_GUI.RestoreWindowState(this);
+            this.SetUpNotifyServices();
+        }
+
+        /// <summary>
+        /// Hides Telegram / Pushover / MQTT when they aren't set up on the Settings page,
+        /// and adds the "Same objects as the camera" tick box to each one.
+        /// </summary>
+        private void SetUpNotifyServices()
+        {
+            try
+            {
+                CheckBox Make(GroupBox gb, bool? same)
+                {
+                    CheckBox cb = new CheckBox
+                    {
+                        AutoSize = true,
+                        Text = "Same objects as the camera",
+                        Checked = same != false,
+                        Location = new Point(540, 0),
+                        Name = gb.Name + "_SameObjects"
+                    };
+                    new ToolTip().SetToolTip(cb, "Ticked: only alert for the camera's own Relevant Objects (the Relevant Objects button on the Cameras tab).\r\nUntick to choose different objects with Triggering Objects.");
+                    gb.Controls.Add(cb);
+                    cb.BringToFront();
+                    cb.CheckedChanged += (s, e) => this.SameObjectsChanged((CheckBox)s);
+                    return cb;
+                }
+
+                this.cbTelegramSame = Make(this.groupBoxTelegram, this.cam?.TelegramSameObjects);
+                this.cbPushoverSame = Make(this.groupBoxPushover, this.cam?.PushoverSameObjects);
+                this.cbMQTTSame = Make(this.groupBoxMQTT, this.cam?.MQTTSameObjects);
+                //greys out the new tick boxes too when a service is turned off for this camera
+                Global_GUI.GroupboxEnableDisable(this.groupBoxTelegram, this.cb_telegram);
+                Global_GUI.GroupboxEnableDisable(this.groupBoxPushover, this.cb_Pushover_Enabled);
+                Global_GUI.GroupboxEnableDisable(this.groupBoxMQTT, this.cb_MQTT_enabled);
+                this.UpdateSameLinks();
+
+                List<Control> hide = new List<Control>();
+                if (!NotifyServices.TelegramInUse) hide.Add(this.groupBoxTelegram);
+                if (!NotifyServices.PushoverInUse) hide.Add(this.groupBoxPushover);
+                if (!NotifyServices.MqttInUse) hide.Add(this.groupBoxMQTT);
+                if (hide.Count > 0)
+                    NotifyServices.HideAndClose(this.groupBoxTelegram.Parent, hide.ToArray());
+            }
+            catch (Exception ex)
+            {
+                Log($"Error: {ex.Msg()}");
+            }
+        }
+
+        private void SameObjectsChanged(CheckBox cb)
+        {
+            //Unticked: the service's own list starts as a copy of the camera's current objects
+            if (!cb.Checked && this.cam != null && this.cam.DefaultTriggeringObjects != null)
+            {
+                ClsRelevantObjectManager list = cb == this.cbTelegramSame ? this.cam.TelegramTriggeringObjects
+                                              : cb == this.cbPushoverSame ? this.cam.PushoverTriggeringObjects
+                                              : this.cam.MQTTTriggeringObjects;
+                if (list != null)
+                    list.ObjectList = this.cam.DefaultTriggeringObjects.CloneObjectList();
+            }
+            this.UpdateSameLinks();
+        }
+
+        //"Triggering Objects" can only be used when the service has its own list
+        private void UpdateSameLinks()
+        {
+            if (this.cbTelegramSame == null)
+                return;
+            this.lnkTelegramTriggeringObjects.Enabled = this.cb_telegram.Checked && !this.cbTelegramSame.Checked;
+            this.LnkPushoverObjects.Enabled = this.cb_Pushover_Enabled.Checked && !this.cbPushoverSame.Checked;
+            this.linkLabel1.Enabled = this.cb_MQTT_enabled.Checked && !this.cbMQTTSame.Checked;
         }
 
         private void Frm_LegacyActions_FormClosing(object sender, FormClosingEventArgs e)
@@ -34,6 +108,12 @@ namespace AITool
 
         private void btnSave_Click(object sender, EventArgs e)
         {
+            if (this.cam != null && this.cbTelegramSame != null)
+            {
+                this.cam.TelegramSameObjects = this.cbTelegramSame.Checked;
+                this.cam.PushoverSameObjects = this.cbPushoverSame.Checked;
+                this.cam.MQTTSameObjects = this.cbMQTTSame.Checked;
+            }
             this.DialogResult = DialogResult.OK;
             this.Close();
         }
@@ -77,6 +157,7 @@ namespace AITool
                     this.cam.Action_mqtt_retain_message = frm.cb_Retain.Checked;
 
                     AppSettings.SaveAsync();
+                    NotifyServices.RaiseMqttChanged();
 
                 }
             }
@@ -155,16 +236,19 @@ namespace AITool
         private void cb_Pushover_Enabled_CheckedChanged(object sender, EventArgs e)
         {
             Global_GUI.GroupboxEnableDisable(groupBoxPushover, (CheckBox)sender);
+            this.UpdateSameLinks();
         }
 
         private void cb_telegram_CheckedChanged(object sender, EventArgs e)
         {
             Global_GUI.GroupboxEnableDisable(groupBoxTelegram, (CheckBox)sender);
+            this.UpdateSameLinks();
         }
 
         private void cb_MQTT_enabled_CheckedChanged(object sender, EventArgs e)
         {
             Global_GUI.GroupboxEnableDisable(groupBoxMQTT, (CheckBox)sender);
+            this.UpdateSameLinks();
         }
 
         private void cb_PlaySound_CheckedChanged(object sender, EventArgs e)

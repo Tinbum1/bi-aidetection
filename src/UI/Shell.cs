@@ -125,7 +125,7 @@ namespace AITool
                     () => AppSettings.Settings.HistoryFilterPersonType, v => AppSettings.Settings.HistoryFilterPersonType = v),
                 new TypeFilter("Animals", this.cb_filter_animal, new[] { "Any", "Dog", "Cat", "Bird", "Fox", "Deer", "Rabbit", "Squirrel", "Hedgehog", "Badger", "Horse", "Sheep", "Cow", "Pig" },
                     () => AppSettings.Settings.HistoryFilterAnimalType, v => AppSettings.Settings.HistoryFilterAnimalType = v),
-                new TypeFilter("Vehicles", this.cb_filter_vehicle, new[] { "Any", "Car", "Truck", "Bus", "Van", "Motorcycle", "Bicycle", "Boat", "Train", "Airplane" },
+                new TypeFilter("Vehicles", this.cb_filter_vehicle, new[] { "Any", "Vehicle", "Car", "Truck", "Bus", "Van", "Motorcycle", "Bicycle", "Boat", "Train", "Airplane" },
                     () => AppSettings.Settings.HistoryFilterVehicleType, v => AppSettings.Settings.HistoryFilterVehicleType = v),
             };
             foreach (TypeFilter tf in this.TypeFilters)
@@ -1578,6 +1578,10 @@ namespace AITool
             this.tb_Pushover_APIKey.Text = AppSettings.Settings.pushover_APIKey;
             this.tb_Pushover_UserKey.Text = AppSettings.Settings.pushover_UserKey;
             this.tb_Pushover_Cooldown.Text = AppSettings.Settings.pushover_cooldown_seconds.ToString();
+
+            this.EnsureMqttRow();
+            this.LoadMqttRow();
+            this.UpdateSendErrorBoxes();
 
         }
         private void tmr_Elapsed(object sender, ElapsedEventArgs e)
@@ -4627,6 +4631,9 @@ namespace AITool
                     this.cb_monitorCamInputfolder.Checked = cam.input_path_includesubfolders;
 
                     this.tb_camera_telegram_chatid.Text = cam.telegram_chatid;
+                    //only shown when Telegram is set up
+                    this.tb_camera_telegram_chatid.Visible = NotifyServices.TelegramInUse;
+                    this.label21.Visible = this.tb_camera_telegram_chatid.Visible;
 
                     //load is masking enabled 
                     this.cb_masking_enabled.Checked = cam.maskManager.MaskingEnabled;
@@ -4949,6 +4956,9 @@ namespace AITool
                                                 icam.TelegramTriggeringObjects.ObjectList = cam.TelegramTriggeringObjects.CloneObjectList();
                                                 icam.MQTTTriggeringObjects.ObjectList = cam.MQTTTriggeringObjects.CloneObjectList();
                                                 icam.PushoverTriggeringObjects.ObjectList = cam.PushoverTriggeringObjects.CloneObjectList();
+                                                icam.TelegramSameObjects = cam.TelegramSameObjects;
+                                                icam.PushoverSameObjects = cam.PushoverSameObjects;
+                                                icam.MQTTSameObjects = cam.MQTTSameObjects;
                                                 icam.maskManager.MaskTriggeringObjects.ObjectList = cam.maskManager.MaskTriggeringObjects.CloneObjectList();
 
                                             }
@@ -5162,6 +5172,7 @@ namespace AITool
             AppSettings.Settings.pushover_APIKey = this.tb_Pushover_APIKey.Text.Trim();
             AppSettings.Settings.pushover_UserKey = this.tb_Pushover_UserKey.Text.Trim();
             AppSettings.Settings.pushover_cooldown_seconds = GetNumberInt(this.tb_Pushover_Cooldown.Text.Trim());
+            this.SaveMqttRow();
 
             Global.Startup(AppSettings.Settings.startwithwindows);
 
@@ -7964,6 +7975,146 @@ namespace AITool
         //AI Tool every time?" (the first time AITool is closed) is saved as close_instantly, and this tick box
         //turns it on and off again.
         private System.Windows.Forms.CheckBox cbAskBeforeClose = null;
+
+        private TextBox tbMqttServer, tbMqttUser, tbMqttPassword;
+        private Button btMqttMore;
+
+        /// <summary>
+        /// Adds the MQTT row to the Settings page, under Pushover: Server:Port, User, Password, and More...
+        /// for TLS, client ID, last will and a test. Leave the server blank if you don't use MQTT.
+        /// </summary>
+        private void EnsureMqttRow()
+        {
+            if (this.tbMqttServer != null)
+                return;
+            try
+            {
+                TableLayoutPanel outer = this.tableLayoutPanel5;
+                int row = outer.GetRow(this.dbLayoutPanel8) + 1;
+                outer.SuspendLayout();
+
+                //move everything below Pushover down one row
+                foreach (Control c in outer.Controls.Cast<Control>().OrderByDescending(x => outer.GetRow(x)).ToList())
+                {
+                    int r = outer.GetRow(c);
+                    if (r >= row)
+                        outer.SetRow(c, r + 1);
+                }
+                outer.RowCount += 1;
+                outer.RowStyles.Insert(row, new RowStyle(outer.RowStyles[row - 1].SizeType, outer.RowStyles[row - 1].Height));
+
+                Label lbl = new Label { Anchor = this.label29.Anchor, AutoSize = true, Text = "MQTT Server:Port" };
+
+                TableLayoutPanel p = new TableLayoutPanel
+                {
+                    Anchor = this.dbLayoutPanel8.Anchor,
+                    Margin = this.dbLayoutPanel8.Margin,
+                    ColumnCount = 6,
+                    RowCount = 1,
+                    Name = "tlpMqtt"
+                };
+                foreach (ColumnStyle cs in this.dbLayoutPanel8.ColumnStyles)
+                    p.ColumnStyles.Add(new ColumnStyle(cs.SizeType, cs.Width));
+                p.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+                p.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
+                this.tbMqttServer = new TextBox { Anchor = this.tb_Pushover_APIKey.Anchor, Font = this.tb_Pushover_APIKey.Font, Name = "tbMqttServer" };
+                this.tbMqttUser = new TextBox { Anchor = this.tb_Pushover_UserKey.Anchor, Font = this.tb_Pushover_UserKey.Font, Name = "tbMqttUser" };
+                this.tbMqttPassword = new TextBox { Anchor = this.tb_Pushover_Cooldown.Anchor, Font = this.tb_Pushover_Cooldown.Font, UseSystemPasswordChar = true, Name = "tbMqttPassword" };
+                this.btMqttMore = new Button { Text = "More...", AutoSize = true, Anchor = AnchorStyles.Left, UseVisualStyleBackColor = true };
+                this.btMqttMore.Click += (s, e) => this.ShowMqttMore();
+
+                this.toolTip1.SetToolTip(this.tbMqttServer, "Your MQTT broker, for example 192.168.1.10:1883.\r\nLeave blank if you don't use MQTT: the MQTT options are then hidden on the camera screens.");
+                this.toolTip1.SetToolTip(this.btMqttMore, "TLS, client ID, last will, and a test message");
+
+                p.Controls.Add(this.tbMqttServer, 0, 0);
+                p.Controls.Add(new Label { Anchor = this.label30.Anchor, AutoSize = true, Text = "User:" }, 1, 0);
+                p.Controls.Add(this.tbMqttUser, 2, 0);
+                p.Controls.Add(new Label { Anchor = this.label31.Anchor, AutoSize = true, Text = "Password:" }, 3, 0);
+                p.Controls.Add(this.tbMqttPassword, 4, 0);
+                p.Controls.Add(this.btMqttMore, 5, 0);
+
+                outer.Controls.Add(lbl, 0, row);
+                outer.Controls.Add(p, 1, row);
+                outer.ResumeLayout(true);
+
+                NotifyServices.MqttChanged += () => Global_GUI.InvokeIFRequired(this.tbMqttServer, () => this.LoadMqttRow());
+            }
+            catch (Exception ex)
+            {
+                Log($"Error: Adding the MQTT settings row: {ex.Msg()}");
+            }
+        }
+
+        private void LoadMqttRow()
+        {
+            if (this.tbMqttServer == null)
+                return;
+            this.tbMqttServer.Text = AppSettings.Settings.mqtt_serverandport;
+            this.tbMqttUser.Text = AppSettings.Settings.mqtt_username;
+            this.tbMqttPassword.Text = AppSettings.Settings.mqtt_password;
+        }
+
+        private void SaveMqttRow()
+        {
+            if (this.tbMqttServer == null)
+                return;
+            AppSettings.Settings.mqtt_serverandport = this.tbMqttServer.Text.Trim();
+            AppSettings.Settings.mqtt_username = this.tbMqttUser.Text.Trim();
+            AppSettings.Settings.mqtt_password = this.tbMqttPassword.Text.Trim();
+        }
+
+        private void ShowMqttMore()
+        {
+            using (Frm_MQTTSettings frm = new Frm_MQTTSettings())
+            {
+                //the test message is sent as the camera selected on the Cameras tab (or the first camera)
+                Camera cam = null;
+                if (this.FOLV_Cameras.SelectedObjects.Count > 0)
+                    cam = AITOOL.GetCamera(((Camera)this.FOLV_Cameras.SelectedObjects[0]).Name);
+                if (cam == null)
+                    cam = AppSettings.Settings.CameraList.FirstOrDefault();
+                frm.cam = cam;
+
+                frm.tb_ServerPort.Text = this.tbMqttServer.Text.Trim();
+                frm.tb_Username.Text = this.tbMqttUser.Text.Trim();
+                frm.tb_Password.Text = this.tbMqttPassword.Text.Trim();
+                frm.cb_UseTLS.Checked = AppSettings.Settings.mqtt_UseTLS;
+                frm.tb_ClientID.Text = AppSettings.Settings.mqtt_clientid;
+                frm.tb_LWTTopic.Text = AppSettings.Settings.mqtt_LastWillTopic;
+                frm.tb_LWTPayload.Text = AppSettings.Settings.mqtt_LastWillPayload;
+                frm.tb_Topic.Text = "AITool/test";
+                frm.tb_Payload.Text = "Test from AITool";
+                frm.cb_Retain.Visible = false;   //Retain is set per camera, on its Actions window
+
+                if (frm.ShowDialog(this) == DialogResult.OK)
+                {
+                    AppSettings.Settings.mqtt_serverandport = frm.tb_ServerPort.Text.Trim();
+                    AppSettings.Settings.mqtt_username = frm.tb_Username.Text.Trim();
+                    AppSettings.Settings.mqtt_password = frm.tb_Password.Text.Trim();
+                    AppSettings.Settings.mqtt_UseTLS = frm.cb_UseTLS.Checked;
+                    AppSettings.Settings.mqtt_clientid = frm.tb_ClientID.Text.Trim();
+                    AppSettings.Settings.mqtt_LastWillTopic = frm.tb_LWTTopic.Text.Trim();
+                    AppSettings.Settings.mqtt_LastWillPayload = frm.tb_LWTPayload.Text.Trim();
+                    AppSettings.SaveAsync();
+                    NotifyServices.RaiseMqttChanged();
+                }
+            }
+        }
+
+        //The Telegram / Pushover "Send Errors" boxes only show once a token / key has been entered
+        private bool SendErrorBoxesHooked = false;
+        private void UpdateSendErrorBoxes()
+        {
+            if (!this.SendErrorBoxesHooked)
+            {
+                this.SendErrorBoxesHooked = true;
+                this.tb_telegram_token.TextChanged += (s, e) => this.UpdateSendErrorBoxes();
+                this.tb_Pushover_APIKey.TextChanged += (s, e) => this.UpdateSendErrorBoxes();
+            }
+            this.cb_send_telegram_errors.Visible = this.tb_telegram_token.Text.Trim().Length > 0 || this.cb_send_telegram_errors.Checked;
+            this.cb_send_pushover_errors.Visible = this.tb_Pushover_APIKey.Text.Trim().Length > 0 || this.cb_send_pushover_errors.Checked;
+        }
 
         private void EnsureAskBeforeCloseBox()
         {

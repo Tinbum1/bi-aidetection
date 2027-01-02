@@ -21,6 +21,11 @@ namespace AITool
 
         private void Frm_Pause_Load(object sender, EventArgs e)
         {
+            //only offer to pause the notification services that are set up
+            this.cb_Telegram.Visible = NotifyServices.TelegramInUse;
+            this.cb_Pushover.Visible = NotifyServices.PushoverInUse;
+            this.cb_MQTT.Visible = NotifyServices.MqttInUse;
+
             this.cmb_cameras.Items.Add("All Cameras"); //add all cameras stats entry
             int i = 0;
             int oldidxstats = 0;

@@ -4,10 +4,9 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 
 ## Latest changes
 
-- **Help brought up to date (patch 45):** the Help now also covers the start-up Min/Max repair, Size Learning's Sort, custom model lists, Check for updates in full, and the service keeping your window layout.
-- **Objects your AI servers can't find are hidden (patch 46):** Relevant Objects (and the phone page) hide objects none of a camera's AI servers can find, such as TV or Bench with ipcam-general. They're kept with their settings and come back if a server that finds them is added.
-- **Vehicles from ipcam-general now alert (patch 46):** its "Vehicle" wasn't in AITool's lists, so it was an unknown object. It's now added (with Car's settings), sent to the plate reader, and counted in History's Vehicles filter.
-- **Face server fix (patch 46):** a refinement server with "Person" in its list was sent every relevant object; now only people.
+- **Help: colours explained:** a new "Colours at a glance" section says what every colour means: boxes on pictures, History, cameras, Relevant Objects, AI servers, Prediction Details, Dynamic Mask Detail (static and dynamic masks), the Log and the phone page. It also corrects which colour a relevant box is (red by default, not green).
+- **Phone page tidy-up (patch 46):** the filters' Apply button is blue so it stands out, Firefox no longer shows a useless scroll bar when viewing a picture, Apply can always be reached on a short window, and the Vehicles filter (phone and History tab) has "Vehicle" for ipcam-general.
+- **Only the notification services you use (patch 47):** Telegram, Pushover and MQTT only show on the camera screens once they're set up; MQTT's server is now on the Settings page; each service can use "Same objects as the camera" instead of its own list; and unused lists aren't saved, so the settings file is smaller.
 
 ## All changes
 
@@ -758,6 +757,39 @@ whose list has any vehicle. "Vehicle" also counts as a vehicle in
 History's Vehicles filter (and the phone page's). And a refinement
 server whose list included "Person" (e.g. a face server) was sent
 EVERY relevant object, not just people; now only people.
+Also: the phone page's Apply button (filters) is blue, so it stands
+out; the page no longer shows an extra scroll bar in Firefox
+(the History list behind an open picture no longer scrolls); the
+filter panel scrolls by itself if it's taller than the window, so
+Apply can always be reached; and the Vehicles filter (phone page
+and History tab) has "Vehicle", for models like ipcam-general.
+
+### Patch 47: Only the notification services you use
+
+Telegram, Pushover and MQTT only show on the camera screens once
+they're set up on the Settings page: a Telegram token, a Pushover API
+key, or an MQTT server other than the example "mqtt:1883". That's the
+camera's Actions window, the Pause window, the Telegram Chat ID
+Override on the Cameras tab and the phone page's camera Alerts. A
+service any camera already has turned on always shows. The Send
+Errors boxes for Telegram and Pushover only show once a token or key
+is typed in.
+MQTT is now on the Settings page too, under Pushover: Server:Port,
+User and Password, and More... for TLS, client ID, last will and a
+test message. (The Settings link on the Actions window still works
+and keeps both places the same.)
+Telegram, Pushover and MQTT each have a new tick box on the Actions
+window: "Same objects as the camera". Ticked, the service alerts for
+the camera's own Relevant Objects, so you only set them up once;
+untick it to choose different ones with Triggering Objects. New
+cameras start ticked. On cameras you already have it's ticked only
+where the service's list was already the same as the camera's, so
+nothing changes for you.
+The settings file is smaller: a service's object list isn't saved
+when it's ticked, or when the service isn't set up. If you set a
+service up later, its list starts as a copy of the camera's.
+Also: a Pushover object list could be rebuilt from the Telegram
+setting by mistake; fixed.
 
 ### Optional extras (not in the releases)
 

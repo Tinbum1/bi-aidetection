@@ -683,13 +683,15 @@ namespace AITool
 <title>AITool</title>
 <style>
 *{box-sizing:border-box}
-html,body{max-width:100%;overflow-x:hidden}
+html{overflow-x:hidden}body{max-width:100%}
+html.vopen,html.vopen body{overflow:hidden}
 body{margin:0;font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#111827;color:#e5e7eb}
 header{position:sticky;top:0;background:#1f2937;padding:8px 10px;z-index:5}
 h1{font-size:17px;margin:0 0 6px}
 .tabs{display:flex;gap:6px}
 .tabs button,.bar select,.bar label,.btn{background:#374151;color:#e5e7eb;border:0;border-radius:8px;padding:8px 12px;font-size:15px}
 .tabs button.on{background:#2563eb}
+.btn.pri{background:#2563eb;color:#fff;font-weight:600}
 .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}
 .bar select{flex:1;min-width:0}
 .row{display:flex;gap:10px;padding:10px;border-bottom:1px solid #1f2937;align-items:center}
@@ -728,7 +730,7 @@ h1{font-size:17px;margin:0 0 6px}
 .f .hp{width:100%;font-size:12px;color:#9ca3af}
 .lk{display:flex;padding:12px 10px;border-bottom:1px solid #1f2937;align-items:center;gap:8px}
 .lk .n{flex:1;font-weight:600}.lk .nt{font-size:13px;color:#9ca3af}
-#fpanel{padding:4px 0 6px}
+#fpanel{padding:4px 0 6px;max-height:calc(100vh - 120px);overflow-y:auto}
 .fr{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
 .fr span{min-width:70px;color:#9ca3af;font-size:14px}
 .fr select,.fr input[type=date],.fr input[type=time]{background:#374151;color:#e5e7eb;border:0;border-radius:8px;padding:7px;font-size:15px}
@@ -749,13 +751,13 @@ details{margin-top:10px}summary{padding:12px 10px;color:#93c5fd}
 <div class=""fr""><span>Show</span><select id=""f_show""><option value="""">All</option><option value=""rel"">Only relevant</option><option value=""norel"">Only false / irrelevant</option></select></div>
 <div class=""fr""><span>People</span><select id=""f_people""><option value="""">Off</option><option value=""any"">Any</option><option>Person</option><option>Face</option></select></div>
 <div class=""fr""><span>Animals</span><select id=""f_animals""><option value="""">Off</option><option value=""any"">Any</option><option>Dog</option><option>Cat</option><option>Bird</option><option>Fox</option><option>Deer</option><option>Rabbit</option><option>Squirrel</option><option>Hedgehog</option><option>Badger</option><option>Horse</option><option>Sheep</option><option>Cow</option><option>Pig</option></select></div>
-<div class=""fr""><span>Vehicles</span><select id=""f_vehicles""><option value="""">Off</option><option value=""any"">Any</option><option>Car</option><option>Truck</option><option>Bus</option><option>Van</option><option>Motorcycle</option><option>Bicycle</option><option>Boat</option><option>Train</option><option>Airplane</option></select></div>
+<div class=""fr""><span>Vehicles</span><select id=""f_vehicles""><option value="""">Off</option><option value=""any"">Any</option><option>Vehicle</option><option>Car</option><option>Truck</option><option>Bus</option><option>Van</option><option>Motorcycle</option><option>Bicycle</option><option>Boat</option><option>Train</option><option>Airplane</option></select></div>
 <div class=""fr""><label><input type=""checkbox"" id=""f_skipped""> Only skipped</label><label><input type=""checkbox"" id=""f_masked""> Only masked</label></div>
 <div class=""fr""><span>Marked wrongly relevant</span><select id=""f_marked""><option value="""">Show</option><option value=""hide"">Hide</option><option value=""only"">Only these</option></select></div>
 <div class=""fr""><span>Day</span><select id=""f_day"" onchange=""dayUI()""><option value="""">Any day</option><option value=""today"">Today</option><option value=""yesterday"">Yesterday</option><option value=""last7"">Last 7 days</option><option value=""range"">From - to</option></select></div>
 <div class=""fr"" id=""f_rangerow"" style=""display:none""><input type=""date"" id=""f_from""><span>to</span><input type=""date"" id=""f_to""></div>
 <div class=""fr""><label><input type=""checkbox"" id=""f_time""> Only between</label><input type=""time"" id=""f_tfrom"" value=""22:00""><span>and</span><input type=""time"" id=""f_tto"" value=""06:00""></div>
-<div class=""fr""><button class=""btn"" onclick=""applyF()"">Apply</button><button class=""btn"" onclick=""clearF()"">Clear all</button></div>
+<div class=""fr""><button class=""btn pri"" onclick=""applyF()"">Apply</button><button class=""btn"" onclick=""clearF()"">Clear all</button></div>
 </div>
 <div class=""bar"" id=""cbar"" style=""display:none""><button class=""btn"" onclick=""pr('*',true,60)"">Pause all 1 h</button><button class=""btn"" onclick=""pr('*',false)"">Resume all</button></div>
 </header>
@@ -813,9 +815,9 @@ function detail(){var r=rows[cur];if(!r)return;var box=document.getElementById('
 function act(what,i){var r=rows[cur];if(what=='mask'&&!confirm('Make a static mask where this object is? Future detections of it at this spot will be masked.'))return;
  post('api/'+what+'?k='+encodeURIComponent(r.k)+'&i='+i).then(function(d){toast(d.result);setTimeout(detail,400)}).catch(function(e){toast('Didn\'t work ('+e+')')})}
 function openV(i,noPush){if(!noPush&&document.getElementById('viewer').style.display!='flex')history.pushState({v:1},'');cur=i;var r=rows[i];document.getElementById('vimg').src='api/image?k='+encodeURIComponent(r.k);
- document.getElementById('vinfo').innerHTML=esc(r.t)+' &middot; <b>'+esc(r.cam)+'</b><br>'+esc(r.det);document.getElementById('viewer').style.display='flex';detail()}
+ document.getElementById('vinfo').innerHTML=esc(r.t)+' &middot; <b>'+esc(r.cam)+'</b><br>'+esc(r.det);document.getElementById('viewer').style.display='flex';document.documentElement.classList.add('vopen');detail()}
 function step(d){var i=cur+d;if(i<0){toast('This is the newest');return}if(i>=rows.length){toast('Tap Older in the list for more');return}openV(i,true)}
-function hideV(){document.getElementById('viewer').style.display='none';draw()}
+function hideV(){document.getElementById('viewer').style.display='none';document.documentElement.classList.remove('vopen');draw()}
 function closeV(){if(history.state&&history.state.v)history.back();else hideV()}
 window.addEventListener('popstate',function(e){if(document.getElementById('viewer').style.display=='flex'){hideV();return}
  if(document.getElementById('sets').style.display!='none')sset(e.state&&e.state.s?e.state.s:'main',true)});

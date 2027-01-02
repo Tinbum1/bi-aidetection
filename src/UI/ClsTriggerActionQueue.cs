@@ -655,7 +655,7 @@ namespace AITool
                     {
 
                         //make sure it is a matching object, but call MQTT in any case if it is a canceled event
-                        if (!AQI.Hist.IsNull() && (!AQI.Trigger || AQI.cam.MQTTTriggeringObjects.IsRelevant(AQI.Hist.Predictions(), false, out bool IgnoreImageMask, out bool IgnoreDynamicMask) == ResultType.Relevant))
+                        if (!AQI.Hist.IsNull() && (!AQI.Trigger || AQI.cam.MQTTObjects().IsRelevant(AQI.Hist.Predictions(), false, out bool IgnoreImageMask, out bool IgnoreDynamicMask) == ResultType.Relevant))
                         {
                             string topic = "";
                             string payload = "";
@@ -1256,7 +1256,7 @@ namespace AITool
                 try
                 {
                     //make sure it is a matching object
-                    if (!AQI.Hist.IsNull() && AQI.cam.PushoverTriggeringObjects.IsRelevant(AQI.Hist.Predictions(), false, out bool IgnoreImageMask, out bool IgnoreDynamicMask) != ResultType.Relevant)
+                    if (!AQI.Hist.IsNull() && AQI.cam.PushoverObjects().IsRelevant(AQI.Hist.Predictions(), false, out bool IgnoreImageMask, out bool IgnoreDynamicMask) != ResultType.Relevant)
                         return true;
 
                     if (AppSettings.Settings.pushover_cooldown_seconds < 2)
@@ -1486,7 +1486,7 @@ namespace AITool
                     //if (AITOOL.ArePredictionObjectsRelevant(AQI.cam.telegram_triggering_objects, "Telegram", AQI.Hist.Predictions(), false) != ResultType.Relevant)
                     if (!AQI.Hist.IsNull())
                     {
-                        if (AQI.cam.TelegramTriggeringObjects.IsRelevant(AQI.Hist.Predictions(), false, out bool IgnoreImageMask, out bool IgnoreDynamicMask) != ResultType.Relevant)
+                        if (AQI.cam.TelegramObjects().IsRelevant(AQI.Hist.Predictions(), false, out bool IgnoreImageMask, out bool IgnoreDynamicMask) != ResultType.Relevant)
                         {
                             AITOOL.Log("Debug: No relevant objects, skipping TelegramUpload.");
                             return true;

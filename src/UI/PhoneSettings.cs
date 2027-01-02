@@ -145,12 +145,20 @@ namespace AITool
                     break;
                 case "alerts":
                     g.Name = "Alerts";
-                    g.Fields.Add(B("telegram_enabled", "Telegram", () => c.telegram_enabled, v => c.telegram_enabled = v));
-                    g.Fields.Add(T("telegram_caption", "Telegram caption", () => c.telegram_caption, v => c.telegram_caption = v));
-                    g.Fields.Add(T("telegram_active_time_range", "Telegram times (e.g. 00:00:00-23:59:59)", () => c.telegram_active_time_range, v => c.telegram_active_time_range = v));
-                    g.Fields.Add(B("Action_pushover_enabled", "Pushover", () => c.Action_pushover_enabled, v => c.Action_pushover_enabled = v));
-                    g.Fields.Add(T("Action_pushover_active_time_range", "Pushover times", () => c.Action_pushover_active_time_range, v => c.Action_pushover_active_time_range = v));
-                    g.Fields.Add(B("Action_mqtt_enabled", "MQTT", () => c.Action_mqtt_enabled, v => c.Action_mqtt_enabled = v));
+                    //only the notification services that are set up (Settings > Telegram / Pushover / MQTT)
+                    if (NotifyServices.TelegramInUse)
+                    {
+                        g.Fields.Add(B("telegram_enabled", "Telegram", () => c.telegram_enabled, v => c.telegram_enabled = v));
+                        g.Fields.Add(T("telegram_caption", "Telegram caption", () => c.telegram_caption, v => c.telegram_caption = v));
+                        g.Fields.Add(T("telegram_active_time_range", "Telegram times (e.g. 00:00:00-23:59:59)", () => c.telegram_active_time_range, v => c.telegram_active_time_range = v));
+                    }
+                    if (NotifyServices.PushoverInUse)
+                    {
+                        g.Fields.Add(B("Action_pushover_enabled", "Pushover", () => c.Action_pushover_enabled, v => c.Action_pushover_enabled = v));
+                        g.Fields.Add(T("Action_pushover_active_time_range", "Pushover times", () => c.Action_pushover_active_time_range, v => c.Action_pushover_active_time_range = v));
+                    }
+                    if (NotifyServices.MqttInUse)
+                        g.Fields.Add(B("Action_mqtt_enabled", "MQTT", () => c.Action_mqtt_enabled, v => c.Action_mqtt_enabled = v));
                     g.Fields.Add(B("Action_PlaySounds", "Play sounds", () => c.Action_PlaySounds, v => c.Action_PlaySounds = v));
                     g.Fields.Add(B("Action_TriggerURL_Enabled", "Trigger URLs", () => c.Action_TriggerURL_Enabled, v => c.Action_TriggerURL_Enabled = v));
                     break;

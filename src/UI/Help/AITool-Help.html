@@ -110,9 +110,10 @@
       </ol></li>
     <li><a href="#updates">14. Updates</a></li>
     <li><a href="#files">15. Files and folders</a></li>
-    <li><a href="#tips">16. Getting good results</a></li>
-    <li><a href="#trouble">17. Troubleshooting</a></li>
-    <li><a href="#links">18. More help</a></li>
+    <li><a href="#colours">16. Colours at a glance</a></li>
+    <li><a href="#tips">17. Getting good results</a></li>
+    <li><a href="#trouble">18. Troubleshooting</a></li>
+    <li><a href="#links">19. More help</a></li>
   </ol>
 </nav>
 
@@ -257,7 +258,7 @@
   <li><span class="ui">AI Server URL(s)</span>: click <span class="ui">Edit</span>, then <span class="ui">Add</span>, and pick the type (e.g. <i>CodeProject AI (Objects)</i> or <i>(IPCAM General)</i>). Enter its address, e.g. <code>http://127.0.0.1:32168</code> (or another PC's address), and click <span class="ui">Test</span>. Add each server you have. See <a href="#servers">AI servers in full</a>.</li>
   <li><span class="ui">BlueIris Server Name</span>: the Blue Iris PC (e.g. <code>127.0.0.1</code> if it's this PC). AITool reads Blue Iris's web server settings from it and shows the address it found.</li>
   <li><span class="ui">Default Credentials</span>: the Blue Iris user and password from step 2. They're used wherever <code>[Username]</code> and <code>[Password]</code> appear in camera actions.</li>
-  <li>Optional: your Telegram token and chat ID, and Pushover keys (see <a href="#tab-settings">Settings</a>).</li>
+  <li>Optional: your Telegram token and chat ID, Pushover keys, and MQTT server (see <a href="#tab-settings">Settings</a>).</li>
   <li>Click <span class="ui">Save</span>.</li>
 </ol>
 
@@ -302,7 +303,7 @@
 <p>Graphs for all cameras or one (a camera shows only its own pictures, not those of cameras whose names start the same): a <b>Timeline</b> of relevant and false alerts, the <b>Frequencies of alert result confidences</b>, and input rates. <span class="ui">Reset Stats</span> starts the counts and graphs again from now (no History is deleted). Pictures you've <a href="#tools-marking">marked as wrongly relevant</a> count as false alerts.</p>
 
 <h3 id="tab-history">History</h3>
-<p>Every picture AITool has checked, newest first, with the picture on the right. Click a row to see it; the boxes show what was found (green for relevant, other colours for turned down), and the yellow area is the mask.</p>
+<p>Every picture AITool has checked, newest first, with the picture on the right. Click a row to see it; the boxes show what was found (by default red for relevant, silver for turned down and dark grey for masked), and the yellow area is the mask. See <a href="#colours">Colours at a glance</a>.</p>
 
 <h4>Columns</h4>
 <p>By default: <b>Date</b>, <b>Camera</b>, <b>Success</b> (relevant or not), <b>Person</b>, <b>Detections</b> (what was found, with confidences and the reason for anything turned down) and <b>Size</b> (each object's size as a % of the picture, largest first). Right-click the column headings to show others (up to 20). Click a heading to sort by it. Drag the divider to set the list's width.</p>
@@ -311,7 +312,7 @@
 <table>
   <tr><th>Button</th><th>What it does</th></tr>
   <tr><td>Camera list</td><td>Show all cameras, or one.</td></tr>
-  <tr><td>History Filters</td><td><span class="ui">Only Relevant</span>, <span class="ui">Only False / Irrelevant</span>, <span class="ui">People</span> / <span class="ui">Animals</span> / <span class="ui">Vehicles</span> (each <i>Off</i>, <i>Any</i>, or a type such as Person, Dog or Car; <i>Any</i> vehicle includes a plain "Vehicle" from ipcam-general), <span class="ui">Only Skipped</span>, <span class="ui">Only Masked</span>, and hide or show only pictures <a href="#tools-marking">marked wrongly relevant</a>.</td></tr>
+  <tr><td>History Filters</td><td><span class="ui">Only Relevant</span>, <span class="ui">Only False / Irrelevant</span>, <span class="ui">People</span> / <span class="ui">Animals</span> / <span class="ui">Vehicles</span> (each <i>Off</i>, <i>Any</i>, or a type such as Person, Dog or Car; Vehicles also has <i>Vehicle</i>, for models like ipcam-general that don't say which kind, and <i>Any</i> includes it), <span class="ui">Only Skipped</span>, <span class="ui">Only Masked</span>, and hide or show only pictures <a href="#tools-marking">marked wrongly relevant</a>.</td></tr>
   <tr><td>Day and Time (calendar icon)</td><td>Only pictures from a day (today, yesterday, the last 7 days, or between two dates) and/or a time of day (e.g. 22:00 to 06:00, across midnight). While it's filtering, the button is pressed in and says what it shows. <span class="ui">Clear</span> turns it off.</td></tr>
   <tr><td>History Settings</td><td><span class="ui">Show Mask</span>, <span class="ui">Show Objects</span>, <span class="ui">Show Only Relevant Objects</span>, <span class="ui">Follow History List</span> (jump to each new picture), <span class="ui">Automatically Refresh</span>, and what to keep: <span class="ui">Store False Alerts</span>, <span class="ui">Store Masked Alerts</span>, <span class="ui">Store Unknown Objects</span> (pictures with only objects the camera doesn't list). Also <span class="ui">Restrict Threshold at Source</span> and <span class="ui">Merge Duplicate Predictions</span>.</td></tr>
   <tr><td>Prediction Details</td><td>Every object found in the selected picture: label, confidence, size, position, and exactly why each passed or was turned down. Right-click one to create a static mask for it.</td></tr>
@@ -353,7 +354,8 @@
   <tr><td>AI Server URL(s), Queued, Edit</td><td>Your AI servers (<span class="ui">Edit</span> opens the list). <span class="ui">Queued</span> shares pictures between them, using whichever is free.</td></tr>
   <tr><td>Telegram Token, Chat ID, Cooldown Secs</td><td>Your Telegram bot's token, the chat to send pictures to, and the shortest gap between messages. Cameras can override the chat.</td></tr>
   <tr><td>Pushover API Key, User Key, Cooldown Secs</td><td>Your Pushover application and user keys, and the shortest gap between messages.</td></tr>
-  <tr><td>Send Errors: Telegram, Pushover</td><td>Also send AITool's error messages there.</td></tr>
+  <tr><td>MQTT Server:Port, User, Password, More...</td><td>Your MQTT broker, for example <code>192.168.1.10:1883</code>, and its sign-in. <span class="ui">More...</span> has TLS, the client ID, the "last will" message, and a <span class="ui">Test</span> button. Leave the server blank if you don't use MQTT.</td></tr>
+  <tr><td>Send Errors: Telegram, Pushover</td><td>Also send AITool's error messages there. Each box only shows once that service's token or key is entered.</td></tr>
   <tr><td>Default Credentials: Username, Password</td><td>Used for <code>[Username]</code> and <code>[Password]</code> in actions, normally your Blue Iris user for AITool.</td></tr>
   <tr><td>BlueIris Server Name</td><td>The Blue Iris PC; AITool reads its web server address from it (shown underneath) for <code>[BlueIrisURL]</code>.</td></tr>
   <tr><td>Misc Settings</td><td><span class="ui">Start with user login (non-service)</span>, <span class="ui">Minimize to Tray</span>, <span class="ui">Ask before closing AITool</span>.</td></tr>
@@ -361,6 +363,7 @@
 <p>The buttons along the bottom: <span class="ui">Reset</span>, <span class="ui">Updates</span> (<a href="#updates">Check for updates</a>), <span class="ui">Scripts</span> (<a href="#tools">tuning tools</a>), <span class="ui">Other settings</span> (<a href="#other">Other settings</a>), <span class="ui">Help</span> (this Help) and <span class="ui">Save</span>.</p>
 <div class="box warn"><b>Reset puts ALL settings back to their defaults</b>: every camera, server and key, not just this tab. It asks first, and you'll rarely need it. If you do use it by mistake, <a href="#trouble-restore">import a weekly backup</a>.</div>
 
+<div class="box note"><b>Only the services you use are shown.</b>Telegram, Pushover and MQTT only appear on the camera screens (the Actions window, Pause, the Telegram Chat ID Override and the phone page) once they're set up here: a Telegram token, a Pushover API key, or an MQTT server other than the example <code>mqtt:1883</code>. A service that any camera already has turned on always shows. A service that isn't set up also doesn't save its object lists, which keeps the settings file smaller. If you set it up later, its list starts as a copy of each camera's Relevant Objects.</div>
 <div class="box warn"><b>Keep your keys private.</b>Your Telegram token, Pushover keys, passwords and AI server keys are stored in the settings file (<code>_Settings\AITool.Settings.JSON</code>). Never post that file online or send it to anyone. When asking for help with the Log, blank out anything that looks like a password or token.</div>
 
 <h3 id="tab-log">Log (and DeepStack)</h3>
@@ -377,7 +380,7 @@
   <tr><td>Input file begins with</td><td>How its pictures' names start. This is how AITool knows which camera a picture is from, so it must match what Blue Iris writes.</td></tr>
   <tr><td>Input Folder, Monitor Subfolders</td><td>A folder just for this camera; empty uses the Default Input Path.</td></tr>
   <tr><td>Enable AI Detection for this camera</td><td>Untick to ignore this camera's pictures.</td></tr>
-  <tr><td>Telegram Chat ID Override</td><td>Send this camera's pictures to a different Telegram chat.</td></tr>
+  <tr><td>Telegram Chat ID Override</td><td>Send this camera's pictures to a different Telegram chat. Only shown when Telegram is set up.</td></tr>
 </table>
 
 <h3 id="cam-objects">Relevant Objects</h3>
@@ -437,7 +440,8 @@
 </ul>
 
 <h3 id="cam-actions">Actions</h3>
-<p><span class="ui">Actions &gt; Settings</span> opens the Camera Actions window: what happens when a picture is relevant (and when it isn't). Many sections have their own <span class="ui">Triggering Objects</span>, to act only for some objects (e.g. Telegram only for people).</p>
+<p><span class="ui">Actions &gt; Settings</span> opens the Camera Actions window: what happens when a picture is relevant (and when it isn't). Telegram, Pushover and MQTT only show if they're set up on the <a href="#tab-settings">Settings</a> page.</p>
+<p>Telegram, Pushover and MQTT each have <span class="ui">Same objects as the camera</span>. Ticked, the service alerts for the same objects as the camera's own <span class="ui">Relevant Objects</span> list, and any change you make there applies to it as well. Untick it to choose different objects with that section's <span class="ui">Triggering Objects</span> (e.g. Telegram only for people); the list starts as a copy of the camera's. New cameras start ticked. On cameras you already have, it's ticked only where the service's list was already the same as the camera's, so nothing changes.</p>
 <table>
   <tr><th>Setting</th><th>What it does</th></tr>
   <tr><td>Trigger URL(s)</td><td>Tick it to use it (it's unticked on a new camera). Web addresses called for a relevant picture, one per line. The default tells Blue Iris to trigger the camera and confirm the alert, with the detections as its memo:<br><code>[BlueIrisURL]/admin?camera=[camera]&amp;trigger&amp;user=[Username]&amp;pw=[Password]&amp;flagalert=2&amp;memo=[summary]&amp;jpeg=[ImagePathEscaped]</code></td></tr>
@@ -446,7 +450,7 @@
   <tr><td>Action Cancel Seconds</td><td>The Cancel actions also mark the <i>end</i> of an event: after a relevant picture, they run this many seconds after the last relevant one (each new one restarts the wait). Handy for an MQTT "off" message. A false picture runs them straight away. This one setting applies to all cameras.</td></tr>
   <tr><td>Send alert images to Telegram</td><td>Send the picture to your Telegram chat, with a caption. A camera can use its own chat (Telegram Chat ID Override).</td></tr>
   <tr><td>Send alert images to Pushover</td><td>Send the picture by Pushover, with a title, message, device(s), sound and priority.</td></tr>
-  <tr><td>Send MQTT Message</td><td>Publish to your MQTT broker: a Trigger Topic and Payload, a Cancel Topic and Payload, optionally with the image. <span class="ui">Settings</span> sets up the broker.</td></tr>
+  <tr><td>Send MQTT Message</td><td>Publish to your MQTT broker: a Trigger Topic and Payload, a Cancel Topic and Payload, optionally with the image. The broker is set up on the <a href="#tab-settings">Settings</a> page; <span class="ui">Settings</span> here opens the same broker settings, plus this camera's Retain option and a test.</td></tr>
   <tr><td>Play Sound</td><td>Play a sound on the AITool PC.</td></tr>
   <tr><td>Run external program</td><td>Run a program, with Params (variables allowed).</td></tr>
   <tr><td>Copy alert images to folder</td><td>Keep a copy of alert pictures, deleting them after Max age (days).</td></tr>
@@ -478,7 +482,7 @@
 </table>
 
 <h3 id="cam-pause">Pausing</h3>
-<p><span class="ui">Pause...</span> (Cameras tab, or the tray menu for all cameras) stops AITool acting for a number of minutes, either completely (file monitoring) or just some services: Trigger/Cancel URL, Pushover, MQTT or Telegram. Useful while you're working in the garden. It resumes by itself; <span class="ui">Resume All</span> ends it early. The <a href="#phone">phone page</a> can pause cameras too.</p>
+<p><span class="ui">Pause...</span> (Cameras tab, or the tray menu for all cameras) stops AITool acting for a number of minutes, either completely (file monitoring) or just some services: Trigger/Cancel URL, Pushover, MQTT or Telegram (only the ones that are set up are listed). Useful while you're working in the garden. It resumes by itself; <span class="ui">Resume All</span> ends it early. The <a href="#phone">phone page</a> can pause cameras too.</p>
 
 <!-- ============================================================ -->
 <h2 id="servers">9. AI servers in full</h2>
@@ -608,7 +612,101 @@
 </table>
 
 <!-- ============================================================ -->
-<h2 id="tips">16. Getting good results</h2>
+<h2 id="colours">16. Colours at a glance</h2>
+<p>What the colours mean in each window. Box and mask colours are the defaults: the box colours, their see-through amount and the label text can be changed in History &gt; <span class="ui">Adjust Annotations</span>.</p>
+
+<h3>Boxes on pictures</h3>
+<p>In History, Prediction Details, the phone page and pictures sent or copied with <i>Merge Annotations</i>:</p>
+<table>
+  <tr><th>Colour</th><th>Means</th></tr>
+  <tr><td>Red</td><td>A relevant object: it made the picture alert.</td></tr>
+  <tr><td>Silver</td><td>An object that was turned down: wrong object, confidence, size or time.</td></tr>
+  <tr><td>Dark grey</td><td>An object that was masked (image, object, dynamic or static mask).</td></tr>
+  <tr><td>Yellow area</td><td>The camera's image mask (History &gt; History Settings &gt; <span class="ui">Show Mask</span>).</td></tr>
+</table>
+
+<h3>History list</h3>
+<table>
+  <tr><th>Colour</th><th>Means</th></tr>
+  <tr><td>Green text</td><td>Relevant: it alerted.</td></tr>
+  <tr><td>Black text</td><td>Nothing relevant found.</td></tr>
+  <tr><td>Grey text</td><td>A false alert.</td></tr>
+  <tr><td>Black on a light grey background</td><td>Masked.</td></tr>
+  <tr><td>Red text</td><td>Skipped: it arrived during the camera's cooldown after an alert (Actions &gt; Cooldown Seconds), so it wasn't checked.</td></tr>
+  <tr><td>Black on a red background</td><td>An error while checking it (see the Log).</td></tr>
+  <tr><td>Orange, crossed out</td><td>You marked the whole picture as wrongly relevant.</td></tr>
+  <tr><td>Orange, in italics</td><td>You marked one object in it as wrongly relevant; the rest is a real alert.</td></tr>
+</table>
+
+<h3>Cameras list</h3>
+<table>
+  <tr><td>Black</td><td>A normal camera.</td></tr>
+  <tr><td>Grey</td><td>AI detection is switched off for it.</td></tr>
+  <tr><td>Brown</td><td>The "default" camera, or a camera with no "Input file begins with", so no pictures will match it.</td></tr>
+</table>
+
+<h3>Relevant Objects list</h3>
+<table>
+  <tr><td>Green</td><td>Switched on, and it triggers alerts.</td></tr>
+  <tr><td>Orange</td><td>Switched on, but set not to trigger (it's known, so not "unknown", but doesn't alert).</td></tr>
+  <tr><td>Grey</td><td>Switched off.</td></tr>
+  <tr><td>Grey "Ignore" columns</td><td>In the Telegram, Pushover, MQTT and dynamic-mask lists, the mask settings don't apply (only the camera's main list uses them).</td></tr>
+</table>
+<p>Objects no AI server for the camera can find are hidden; see <a href="#cam-objects">Relevant Objects</a>.</p>
+
+<h3>AI servers list</h3>
+<table>
+  <tr><td>Green</td><td>On and working: a normal server.</td></tr>
+  <tr><td>Orange</td><td>On and working: a refinement server (asked only about certain objects).</td></tr>
+  <tr><td>Dark cyan</td><td>On and working: used only as a linked server.</td></tr>
+  <tr><td>Black on a red background</td><td>On, but it's had errors recently (see the Log).</td></tr>
+  <tr><td>Grey</td><td>Switched off.</td></tr>
+</table>
+
+<h3>Prediction Details</h3>
+<table>
+  <tr><td>Dark green</td><td>Relevant.</td></tr>
+  <tr><td>Dark grey</td><td>Masked.</td></tr>
+  <tr><td>Silver</td><td>Turned down for another reason (the Result column says which).</td></tr>
+  <tr><td>Black on a red background</td><td>An error.</td></tr>
+</table>
+
+<h3>Dynamic Mask Detail</h3>
+<table>
+  <tr><td>Blue text, red box</td><td>A <b>static</b> mask: made by hand (Prediction Details, this window or the phone page), kept until it hasn't been used for the number of days in Dynamic masking's Settings.</td></tr>
+  <tr><td>Black text, silver box</td><td>A <b>dynamic</b> mask: made automatically for something found in the same place again and again, and removed by itself once it hasn't been seen for the set number of minutes (and its Counter is 0). The box uses your "irrelevant" colour, so it's silver unless you've changed it.</td></tr>
+  <tr><td>Dark purple line above the picture</td><td>"Original Mask Image not found": the picture the mask was made from has gone, so the nearest one is shown.</td></tr>
+</table>
+
+<h3>Log</h3>
+<table>
+  <tr><td>White on red</td><td>An error.</td></tr>
+  <tr><td>Red text</td><td>A warning.</td></tr>
+  <tr><td>Grey text</td><td>Debug or trace detail.</td></tr>
+  <tr><td>Other colours (e.g. yellow)</td><td>Highlighted messages, such as "APP START complete".</td></tr>
+  <tr><td>White text</td><td>Everything else.</td></tr>
+</table>
+
+<h3>Other windows</h3>
+<table>
+  <tr><td>Mask editor</td><td>The mask is yellow. While erasing, the brush stroke or rectangle outline is red; while adding, the rectangle outline is yellow.</td></tr>
+  <tr><td>Size Learning</td><td>Switched-off objects are greyed out.</td></tr>
+  <tr><td>Check for updates</td><td>Green "You're running the latest version"; orange "A newer version is available".</td></tr>
+  <tr><td>Day and Time button (History)</td><td>Pressed in while it's filtering.</td></tr>
+</table>
+
+<h3>Phone page</h3>
+<table>
+  <tr><td>Green dot</td><td>Relevant.</td></tr>
+  <tr><td>Purple dot</td><td>Masked.</td></tr>
+  <tr><td>Amber dot</td><td>Skipped (arrived during the camera's cooldown).</td></tr>
+  <tr><td>Grey dot</td><td>Nothing relevant (or a false alert).</td></tr>
+  <tr><td>Orange, crossed out</td><td>Marked as wrongly relevant (a picture, or one object in it).</td></tr>
+  <tr><td>Amber camera status</td><td>Paused. Grey: switched off.</td></tr>
+  <tr><td>Blue button</td><td>The tab you're on, Filters while they're filtering, and Apply in the filters.</td></tr>
+</table>
+
+<h2 id="tips">17. Getting good results</h2>
 <ul>
   <li><b>Use a good model.</b> A bigger model (YOLOv8 Medium, or ipcam-general) makes far more difference than any setting. Very small models miss people and see "people" in rain.</li>
   <li><b>Start with fairly low confidence limits</b> (e.g. 50%), mark wrong alerts for a week, then raise them using the Size Report and Alert Report.</li>
@@ -621,7 +719,7 @@
 </ul>
 
 <!-- ============================================================ -->
-<h2 id="trouble">17. Troubleshooting</h2>
+<h2 id="trouble">18. Troubleshooting</h2>
 
 <h4>Nothing appears in History</h4>
 <ul>
@@ -670,7 +768,7 @@
 <p>Say what you expected and what happened, with the Log lines around it (History &gt; right-click &gt; Locate in log helps). <b>Blank out anything that looks like a password, token or key</b> first, and never send the settings file.</p>
 
 <!-- ============================================================ -->
-<h2 id="links">18. More help</h2>
+<h2 id="links">19. More help</h2>
 <ul>
   <li>This version: <code>github.com/Tinbum1/bi-aidetection</code>, with Releases (downloads), CHANGES.md (every change) and Issues (report a problem). In AITool: Updates &gt; Report Issue / AITool on GitHub.</li>
   <li>The original community thread: IP Cam Talk, <i>"[tool] [tutorial] Free AI Person Detection for Blue Iris"</i>.</li>

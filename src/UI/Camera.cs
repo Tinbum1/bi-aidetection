@@ -108,6 +108,30 @@ namespace AITool
         public ClsRelevantObjectManager PushoverTriggeringObjects { get; set; } = null;
 
         public ClsRelevantObjectManager MQTTTriggeringObjects { get; set; } = null;
+
+        //true: Telegram / Pushover / MQTT use the same objects as the camera's own Relevant Objects list,
+        //and no separate list is saved. null: not decided yet (worked out the first time the camera loads).
+        public bool? TelegramSameObjects { get; set; } = null;
+        public bool? PushoverSameObjects { get; set; } = null;
+        public bool? MQTTSameObjects { get; set; } = null;
+
+        //A service's own list is only saved when it's set up and not using the camera's list - keeps the settings file smaller
+        public bool ShouldSerializeTelegramTriggeringObjects() => this.TelegramSameObjects != true && NotifyServices.TelegramInUse;
+        public bool ShouldSerializePushoverTriggeringObjects() => this.PushoverSameObjects != true && NotifyServices.PushoverInUse;
+        public bool ShouldSerializeMQTTTriggeringObjects() => this.MQTTSameObjects != true && NotifyServices.MqttInUse;
+
+        /// <summary>The objects Telegram checks: the camera's own list when "same objects" is ticked.</summary>
+        public ClsRelevantObjectManager TelegramObjects() => this.MirrorDefault(this.TelegramTriggeringObjects, this.TelegramSameObjects);
+        public ClsRelevantObjectManager PushoverObjects() => this.MirrorDefault(this.PushoverTriggeringObjects, this.PushoverSameObjects);
+        public ClsRelevantObjectManager MQTTObjects() => this.MirrorDefault(this.MQTTTriggeringObjects, this.MQTTSameObjects);
+
+        private ClsRelevantObjectManager MirrorDefault(ClsRelevantObjectManager list, bool? same)
+        {
+            //A copy, not the camera's list itself, so the hit counts and sizes seen aren't counted twice
+            if (same == true && list != null && this.DefaultTriggeringObjects != null)
+                list.ObjectList = this.DefaultTriggeringObjects.CloneObjectList();
+            return list;
+        }
         public string[] triggering_objects { get; set; } = new string[0];
 
         public string trigger_urls_as_string { get; set; } = "";
@@ -437,6 +461,16 @@ namespace AITool
 
             }
         }
+        private ClsRelevantObjectManager CopyOfDefault(string typeName)
+        {
+            if (this.DefaultTriggeringObjects == null || this.DefaultTriggeringObjects.ObjectList.IsEmpty())
+                return new ClsRelevantObjectManager("", typeName, this);
+            ClsRelevantObjectManager m = new ClsRelevantObjectManager(this.DefaultTriggeringObjects);
+            m.TypeName = typeName;
+            m.Init(this);
+            return m;
+        }
+
         public void UpdateTriggeringObjects()
         {
             try
@@ -453,7 +487,16 @@ namespace AITool
                     this.DefaultTriggeringObjects.Init(this);
                 }
 
-                if (this.TelegramTriggeringObjects == null || this.TelegramTriggeringObjects.ObjectList.IsEmpty() || !this.telegram_triggering_objects.IsEmpty())
+                //A list that wasn't saved (new camera, service not set up, or "same objects" ticked) starts as a copy of the camera's list
+                bool telegramMissing = this.TelegramTriggeringObjects == null && this.telegram_triggering_objects.IsEmpty();
+                bool pushoverMissing = this.PushoverTriggeringObjects == null && this.Action_pushover_triggering_objects.IsEmpty();
+                bool mqttMissing = this.MQTTTriggeringObjects == null;
+
+                if (telegramMissing)
+                {
+                    this.TelegramTriggeringObjects = this.CopyOfDefault("Telegram");
+                }
+                else if (this.TelegramTriggeringObjects == null || this.TelegramTriggeringObjects.ObjectList.IsEmpty() || !this.telegram_triggering_objects.IsEmpty())
                 {
                     this.TelegramTriggeringObjects = new ClsRelevantObjectManager(this.telegram_triggering_objects, "Telegram", this);
                     this.telegram_triggering_objects = "";
@@ -463,7 +506,11 @@ namespace AITool
                     this.TelegramTriggeringObjects.Init(this);
                 }
 
-                if (this.PushoverTriggeringObjects == null || this.PushoverTriggeringObjects.ObjectList.IsEmpty() || !this.telegram_triggering_objects.IsEmpty())
+                if (pushoverMissing)
+                {
+                    this.PushoverTriggeringObjects = this.CopyOfDefault("Pushover");
+                }
+                else if (this.PushoverTriggeringObjects == null || this.PushoverTriggeringObjects.ObjectList.IsEmpty() || !this.Action_pushover_triggering_objects.IsEmpty())
                 {
                     this.PushoverTriggeringObjects = new ClsRelevantObjectManager(this.Action_pushover_triggering_objects, "Pushover", this);
                     this.Action_pushover_triggering_objects = "";
@@ -473,7 +520,11 @@ namespace AITool
                     this.PushoverTriggeringObjects.Init(this);
                 }
 
-                if (this.MQTTTriggeringObjects == null || this.MQTTTriggeringObjects.ObjectList.IsEmpty())
+                if (mqttMissing)
+                {
+                    this.MQTTTriggeringObjects = this.CopyOfDefault("MQTT");
+                }
+                else if (this.MQTTTriggeringObjects.ObjectList.IsEmpty())
                 {
                     this.MQTTTriggeringObjects = new ClsRelevantObjectManager(AppSettings.Settings.ObjectPriority, "MQTT", this);
                 }
@@ -481,6 +532,15 @@ namespace AITool
                 {
                     this.MQTTTriggeringObjects.Init(this);
                 }
+
+                //First time: a new camera, or a list that's the same as the camera's, uses the camera's list from now on.
+                //A list that's different keeps working exactly as before.
+                if (this.TelegramSameObjects == null)
+                    this.TelegramSameObjects = telegramMissing || NotifyServices.SameObjects(this.TelegramTriggeringObjects, this.DefaultTriggeringObjects);
+                if (this.PushoverSameObjects == null)
+                    this.PushoverSameObjects = pushoverMissing || NotifyServices.SameObjects(this.PushoverTriggeringObjects, this.DefaultTriggeringObjects);
+                if (this.MQTTSameObjects == null)
+                    this.MQTTSameObjects = mqttMissing || NotifyServices.SameObjects(this.MQTTTriggeringObjects, this.DefaultTriggeringObjects);
 
             }
             catch (Exception ex)
