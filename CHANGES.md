@@ -7,6 +7,7 @@ This is [VorlonCD/bi-aidetection](https://github.com/VorlonCD/bi-aidetection) (A
 - **Help: colours explained:** a new "Colours at a glance" section says what every colour means: boxes on pictures, History, cameras, Relevant Objects, AI servers, Prediction Details, Dynamic Mask Detail (static and dynamic masks), the Log and the phone page. It also corrects which colour a relevant box is (red by default, not green).
 - **Phone page tidy-up (patch 46):** the filters' Apply button is blue so it stands out, Firefox no longer shows a useless scroll bar when viewing a picture, Apply can always be reached on a short window, and the Vehicles filter (phone and History tab) has "Vehicle" for ipcam-general.
 - **Only the notification services you use (patch 47):** Telegram, Pushover and MQTT only show on the camera screens once they're set up; MQTT's server is now on the Settings page; each service can use "Same objects as the camera" instead of its own list; and unused lists aren't saved, so the settings file is smaller.
+- **Objects servers find, part 2 (patch 48):** objects a server returns (e.g. Amazon, FedEx, UPS from a delivery model running on the CodeProject.AI server) are remembered and no longer hidden; each AI server has an "Also finds" box for objects it hasn't returned yet; and Relevant Objects has Remove... to permanently remove objects no AI server can find, from one list or every camera's lists. Also: Add Defaults lines up with the other buttons, and the hidden and Remove buttons no longer disappear off a narrow window. And each camera's "last picture" copy no longer fails with "being used by another process", and is refreshed hourly for every camera.
 
 ## All changes
 
@@ -767,22 +768,25 @@ and History tab) has "Vehicle", for models like ipcam-general.
 ### Patch 47: Only the notification services you use
 
 Telegram, Pushover and MQTT only show on the camera screens once
-they're set up on the Settings page: a Telegram token, a Pushover API
-key, or an MQTT server other than the example "mqtt:1883". That's the
+they're set up on the Settings page with everything they need to
+send: a Telegram token AND chat ID, a Pushover API key AND user key,
+or an MQTT server other than the example "mqtt:1883" (its user and
+password are optional). That's the
 camera's Actions window, the Pause window, the Telegram Chat ID
 Override on the Cameras tab and the phone page's camera Alerts. A
 service any camera already has turned on always shows. The Send
-Errors boxes for Telegram and Pushover only show once a token or key
-is typed in.
+Errors boxes for Telegram and Pushover only show once both their
+boxes are filled in.
 MQTT is now on the Settings page too, under Pushover: Server:Port,
 User and Password, and More... for TLS, client ID, last will and a
 test message. (The Settings link on the Actions window still works
 and keeps both places the same.)
 Telegram, Pushover and MQTT each have a new tick box on the Actions
-window: "Same objects as the camera". Ticked, the service alerts for
+window: "Same objects as the camera", at the top right of each
+section next to Triggering Objects. Ticked, the service alerts for
 the camera's own Relevant Objects, so you only set them up once;
 untick it to choose different ones with Triggering Objects. New
-cameras start ticked. On cameras you already have it's ticked only
+cameras start ticked (on a new install, and cameras added later). On cameras you already have it's ticked only
 where the service's list was already the same as the camera's, so
 nothing changes for you.
 The settings file is smaller: a service's object list isn't saved
@@ -790,6 +794,39 @@ when it's ticked, or when the service isn't set up. If you set a
 service up later, its list starts as a copy of the camera's.
 Also: a Pushover object list could be rebuilt from the Telegram
 setting by mistake; fixed.
+
+### Patch 48: Objects servers find, part 2 (custom models, and Remove)
+
+Patch 46 hides objects none of a camera's AI servers can find. But a
+server can run extra models of its own behind a standard address
+(e.g. a delivery-van model finding Amazon, FedEx, UPS, USPS and DHL
+alongside ipcam-general), and AITool couldn't know, so those objects
+were hidden too. Now:
+- Any object a server actually returns is remembered, and never
+  hidden again. It's also added to the cameras' lists, switched off,
+  for you to switch on. The Log says "which AITool didn't know it
+  could".
+- For objects it hasn't returned yet, the AI server's settings have
+  a new "Also finds" box: type them with commas between (e.g.
+  amazon, fedex, ups). Hover over its label to see what's already
+  been remembered.
+And hidden objects can now be removed for good: Remove... next to
+the "N hidden" button in Relevant Objects. It asks whether to remove
+them from that list only, or from every list of every camera (each
+camera going by its own AI servers). Removed objects lose their
+settings; Add Defaults puts the standard objects back. A list is
+never emptied. It reminds you to fill in "Also finds" first if a
+server runs its own custom model.
+Also: in Relevant Objects, Add Defaults now fits its text and lines
+up with Reset (at larger Windows text sizes it only showed "Add"),
+and the hidden button (now just e.g. "31 hidden") and Remove... sit
+next to Down, so they aren't pushed off the end of a narrow window.
+Also: each camera's "last picture" copy (_Settings\LastCamImages,
+used by the mask windows) could fail with "being used by another
+process" when two pictures from the same camera were analysed at
+once; it's now written safely, and a picture that's busy is simply
+tried again later. It's also refreshed once an hour for EACH camera:
+one shared timer meant most cameras' copies were rarely updated.
 
 ### Optional extras (not in the releases)
 

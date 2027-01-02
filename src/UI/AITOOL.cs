@@ -95,6 +95,70 @@ namespace AITool
         public static ThreadSafe.Boolean IsClosing = new ThreadSafe.Boolean(false);
         public static ThreadSafe.Boolean IsLoading = new ThreadSafe.Boolean(true);
         public static ThreadSafe.DateTime LastImageBackupTime = new ThreadSafe.DateTime(DateTime.MinValue, AppSettings.Settings.DateFormat);
+        //Each camera's "last picture" (LastCamImages) is refreshed once an hour PER CAMERA (it used to be one timer for all
+        //cameras, so most cameras' copies were rarely refreshed), and only one picture at a time writes it.
+        private static readonly Dictionary<string, DateTime> LastImageBackupTimes = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        private static readonly object LastImageBackupLock = new object();
+
+        /// <summary>
+        /// Keeps a copy of a camera's latest picture (used by the mask windows when the original has gone). Written to a
+        /// temporary file first and then swapped in, with a few tries, so a picture that's open elsewhere at that moment
+        /// (or a second picture from the same camera) doesn't cause an error: it simply tries again with a later picture.
+        /// </summary>
+        private static async Task SaveLastCamImageAsync(ClsImageQueueItem CurImg, Camera cam)
+        {
+            string file = "";
+            try
+            {
+                string fldr = Path.Combine(Path.GetDirectoryName(AppSettings.Settings.SettingsFileName), "LastCamImages");
+                file = Path.Combine(fldr, $"{cam.Name}-Last.jpg");
+
+                lock (LastImageBackupLock)
+                {
+                    DateTime last = LastImageBackupTimes.TryGetValue(cam.Name, out DateTime t) ? t : DateTime.MinValue;
+                    bool due = (DateTime.Now - last).TotalMinutes >= 60 || (!File.Exists(file) && (DateTime.Now - last).TotalSeconds >= 30);
+                    if (!due)
+                        return;
+                    LastImageBackupTimes[cam.Name] = DateTime.Now;   //claimed: another picture from this camera won't write it too
+                }
+
+                string tmp = $"{file}.{Guid.NewGuid():N}.tmp";
+                bool ok = false;
+                try
+                {
+                    if (CurImg.CopyFileTo(tmp))
+                    {
+                        for (int i = 0; i < 5 && !ok; i++)
+                        {
+                            try
+                            {
+                                File.Copy(tmp, file, true);
+                                ok = true;
+                            }
+                            catch (IOException)
+                            {
+                                await Task.Delay(300);   //open elsewhere for a moment (e.g. a mask window, or antivirus)
+                            }
+                        }
+                    }
+                }
+                finally
+                {
+                    try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                }
+
+                if (!ok)
+                {
+                    lock (LastImageBackupLock)
+                        LastImageBackupTimes[cam.Name] = DateTime.Now.AddMinutes(-59);   //try again in about a minute
+                    Log($"Debug: Couldn't update {cam.Name}'s last picture this time ({file} is in use). It'll be tried again with a later picture.", "", cam, CurImg);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log($"Debug: Saving {cam?.Name}'s last picture ({file}): {ex.Msg()}", "", cam, CurImg);
+            }
+        }
 
         public static CancellationTokenSource MasterCTS = new CancellationTokenSource();
 
@@ -2294,6 +2358,10 @@ namespace AITool
                 ret = retry;
             }
 
+            //objects a server returns that AITool didn't know it could find are remembered, so they aren't hidden
+            if (ret.Success && ret.Predictions != null && ret.Predictions.Count > 0)
+                ServerLabels.LearnFrom(AiUrl, ret.Predictions, cam);
+
             return ret;
         }
 
@@ -3430,15 +3498,8 @@ namespace AITool
 
                         Log($"Debug: (Image resolution={CurImg.Width}x{CurImg.Height} @ {CurImg.DPI} DPI and {Global.FormatBytes(CurImg.FileSize)})", AISRV, cam, CurImg);
 
-                        string fldr = Path.Combine(Path.GetDirectoryName(AppSettings.Settings.SettingsFileName), "LastCamImages");
-                        string file = Path.Combine(fldr, $"{cam.Name}-Last.jpg");
-                        //Create a copy of the current image for use in mask manager when the original image was deleted
-                        if ((DateTime.Now - LastImageBackupTime).TotalMinutes >= 60 || !File.Exists(file))
-                        {
-                            //File.Copy(CurImg.image_path, file, true);
-                            CurImg.CopyFileTo(file);
-                            LastImageBackupTime = DateTime.Now;
-                        }
+                        //Keep a copy of the current image for the mask windows, for when the original image has been deleted
+                        await SaveLastCamImageAsync(CurImg, cam);
 
 
                         ///====================================================================================================================

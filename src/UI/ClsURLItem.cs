@@ -148,6 +148,49 @@ namespace AITool
         public int AIMaxQueueLength { get; set; } = 16;
         public int SkipIfImgQueueLengthLarger { get; set; } = 8;
         public int SkipIfAIQueueTimeOverSecs { get; set; } = 300;  //300=5 mins
+
+        //Objects this server finds that AITool doesn't know it can, e.g. from a custom model running on the server
+        //behind a standard address. Typed in the AI server's settings (comma between), and learned: any object the
+        //server actually returns is remembered. Neither is ever hidden from the Relevant Objects lists.
+        public string ExtraObjects { get; set; } = "";
+        public List<string> SeenObjects { get; set; } = new List<string>();
+        public bool ShouldSerializeSeenObjects() => this.SeenObjects != null && this.SeenObjects.Count > 0;
+        private readonly object SeenLock = new object();
+
+        /// <summary>Remembers objects this server returned; gives back the ones it hadn't returned before.</summary>
+        public List<string> RememberObjects(IEnumerable<string> labels)
+        {
+            List<string> added = new List<string>();
+            lock (this.SeenLock)
+            {
+                if (this.SeenObjects == null)
+                    this.SeenObjects = new List<string>();
+                foreach (string l in labels)
+                {
+                    string name = (l ?? "").Trim();
+                    if (name.Length == 0 || name.Length > 40 || !name.Any(char.IsLetter) || this.SeenObjects.Count >= 200)
+                        continue;
+                    if (this.SeenObjects.Any(x => x.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                        continue;
+                    this.SeenObjects.Add(name);
+                    added.Add(name);
+                }
+            }
+            return added;
+        }
+
+        /// <summary>The typed-in and learned extra objects (lower case).</summary>
+        public List<string> AllExtraObjects()
+        {
+            List<string> ret = (this.ExtraObjects ?? "").Split(new[] { ',', ';', '|' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(x => x.Trim().ToLowerInvariant()).Where(x => x.Length > 0).ToList();
+            lock (this.SeenLock)
+            {
+                if (this.SeenObjects != null)
+                    ret.AddRange(this.SeenObjects.Select(x => x.Trim().ToLowerInvariant()));
+            }
+            return ret.Distinct().ToList();
+        }
         public override string ToString()
         {
             return this.url;

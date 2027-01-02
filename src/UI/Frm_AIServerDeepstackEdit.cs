@@ -25,6 +25,45 @@ namespace AITool
         {
             InitializeComponent();
             this.AddRefineAlwaysRow();
+            this.AddAlsoFindsRow();
+        }
+
+        private Label lbl_AlsoFinds;
+        private TextBox tb_AlsoFinds;
+
+        //"Also finds": objects this server finds that AITool doesn't know it can (e.g. from a custom model running
+        //on the server), so they aren't hidden. Goes just above the refinement box; everything below moves down.
+        private void AddAlsoFindsRow()
+        {
+            int top = this.groupBoxRefine.Top;
+            this.lbl_AlsoFinds = new Label
+            {
+                AutoSize = true,
+                Text = "Also finds (objects from a custom model on the server that AITool doesn't know about, comma between):",
+                Location = new Point(this.groupBoxRefine.Left, top)
+            };
+            this.tb_AlsoFinds = new TextBox
+            {
+                Anchor = this.tb_RefinementObjects.Anchor,
+                Font = this.tb_RefinementObjects.Font,
+                Width = this.groupBoxRefine.Width,
+                Location = new Point(this.groupBoxRefine.Left, top + this.lbl_AlsoFinds.PreferredHeight + 2)
+            };
+            new ToolTip().SetToolTip(this.tb_AlsoFinds, "E.g.  amazon, fedex, ups\r\nThese are never hidden from the Relevant Objects lists, and are added to them (switched off) so you can switch them on.\r\nObjects the server returns are also remembered by themselves.");
+            int extra = this.lbl_AlsoFinds.PreferredHeight + 2 + this.tb_AlsoFinds.Height + 6;
+
+            foreach (Control c in this.groupBox1.Controls)
+                if (c.Top >= top - 2)
+                    c.Top += extra;
+            this.groupBox1.Controls.Add(this.lbl_AlsoFinds);
+            this.groupBox1.Controls.Add(this.tb_AlsoFinds);
+
+            int oldGroupBottom = this.groupBox1.Bottom;
+            this.groupBox1.Height += extra;
+            foreach (Control c in this.Controls)
+                if (c != this.groupBox1 && c.Top >= oldGroupBottom - 2 && (c.Anchor & AnchorStyles.Bottom) == 0)
+                    c.Top += extra;
+            this.ClientSize = new Size(this.ClientSize.Width, this.ClientSize.Height + extra);
         }
 
         //Adds "always use for these cameras" under the refinement objects box, and moves everything below down to make room.
@@ -103,6 +142,9 @@ namespace AITool
             this.tb_RefinementObjects.Text = this.CurURL.RefinementObjects;
             this.tb_RefinementAlwaysCameras.Text = this.CurURL.RefinementAlwaysCameras ?? "";
             this.cb_RefinementSkipMasked.Checked = this.CurURL.RefinementSkipMasked;
+            this.tb_AlsoFinds.Text = this.CurURL.ExtraObjects ?? "";
+            if (this.CurURL.SeenObjects != null && this.CurURL.SeenObjects.Count > 0)
+                new ToolTip().SetToolTip(this.lbl_AlsoFinds, "Already seen from this server: " + string.Join(", ", this.CurURL.SeenObjects));
 
             this.cb_LinkedServers.Checked = this.CurURL.LinkServerResults;
 
@@ -222,6 +264,7 @@ namespace AITool
             this.CurURL.RefinementObjects = this.tb_RefinementObjects.Text.Trim();
             this.CurURL.RefinementAlwaysCameras = this.tb_RefinementAlwaysCameras.Text.Trim();
             this.CurURL.RefinementSkipMasked = this.cb_RefinementSkipMasked.Checked;
+            this.CurURL.ExtraObjects = this.tb_AlsoFinds.Text.Trim();
             this.CurURL.UseAsRefinementServer = this.cb_RefinementServer.Checked;
 
             this.CurURL.LinkServerResults = this.cb_LinkedServers.Checked;

@@ -4738,6 +4738,11 @@ namespace AITool
                                 cam.Name = cn;
                                 cam.BICamName = cn;
                                 cam.Prefix = cn;
+                                //a new camera's Telegram / Pushover / MQTT use its own Relevant Objects, whatever the
+                                //Default camera has (it may have its own lists from before patch 47)
+                                cam.TelegramSameObjects = true;
+                                cam.PushoverSameObjects = true;
+                                cam.MQTTSameObjects = true;
                                 cam.UpdateCamera();
                             }
                             else
@@ -6468,10 +6473,14 @@ namespace AITool
 
             this.ShowLimitRepairs();
 
-            if (!this.FindableObjectsChecked)
+            //...and again when a server returns an object it wasn't known to find (e.g. from a custom model on the server)
+            if (!this.FindableObjectsChecked || ServerLabels.NewObjectsSeen)
             {
+                bool learned = ServerLabels.NewObjectsSeen;
                 this.FindableObjectsChecked = true;
-                ServerLabels.AddFindableObjects();
+                ServerLabels.NewObjectsSeen = false;
+                if (ServerLabels.AddFindableObjects() == 0 && learned)
+                    AppSettings.SaveAsync();   //keep what was learned even if nothing needed adding
             }
 
             if (!AppSettings.AlreadyRunning)
@@ -8102,7 +8111,8 @@ namespace AITool
             }
         }
 
-        //The Telegram / Pushover "Send Errors" boxes only show once a token / key has been entered
+        //The Telegram / Pushover "Send Errors" boxes only show once everything needed to send is entered
+        //(Telegram: token and chat ID; Pushover: API key and user key)
         private bool SendErrorBoxesHooked = false;
         private void UpdateSendErrorBoxes()
         {
@@ -8110,10 +8120,12 @@ namespace AITool
             {
                 this.SendErrorBoxesHooked = true;
                 this.tb_telegram_token.TextChanged += (s, e) => this.UpdateSendErrorBoxes();
+                this.tb_telegram_chatid.TextChanged += (s, e) => this.UpdateSendErrorBoxes();
                 this.tb_Pushover_APIKey.TextChanged += (s, e) => this.UpdateSendErrorBoxes();
+                this.tb_Pushover_UserKey.TextChanged += (s, e) => this.UpdateSendErrorBoxes();
             }
-            this.cb_send_telegram_errors.Visible = this.tb_telegram_token.Text.Trim().Length > 0 || this.cb_send_telegram_errors.Checked;
-            this.cb_send_pushover_errors.Visible = this.tb_Pushover_APIKey.Text.Trim().Length > 0 || this.cb_send_pushover_errors.Checked;
+            this.cb_send_telegram_errors.Visible = (this.tb_telegram_token.Text.Trim().Length > 0 && this.tb_telegram_chatid.Text.Trim(" ,;|".ToCharArray()).Length > 0) || this.cb_send_telegram_errors.Checked;
+            this.cb_send_pushover_errors.Visible = (this.tb_Pushover_APIKey.Text.Trim().Length > 0 && this.tb_Pushover_UserKey.Text.Trim().Length > 0) || this.cb_send_pushover_errors.Checked;
         }
 
         private void EnsureAskBeforeCloseBox()

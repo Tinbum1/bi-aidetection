@@ -9,8 +9,9 @@ namespace AITool
     /// Which notification services (Telegram, Pushover, MQTT) are set up.
     /// A service that isn't set up is hidden from the camera screens, and its
     /// per-camera object lists aren't saved, which keeps the settings file smaller.
-    /// A service counts as set up when its token/key/server has been entered,
-    /// or when any camera already has it turned on (so nobody loses settings they use).
+    /// A service counts as set up when everything it needs to send has been entered (Telegram: token AND chat ID;
+    /// Pushover: API key AND user key; MQTT: server), or when any camera already has it turned on (so nobody loses
+    /// settings they use). MQTT's user and password aren't needed: many brokers don't use them.
     /// </summary>
     public static class NotifyServices
     {
@@ -38,7 +39,8 @@ namespace AITool
             get
             {
                 if (AppSettings.Settings == null) return true;
-                return !string.IsNullOrWhiteSpace(AppSettings.Settings.telegram_token) || AnyCamera(c => c.telegram_enabled);
+                bool chat = AppSettings.Settings.telegram_chatids != null && AppSettings.Settings.telegram_chatids.Any(x => !string.IsNullOrWhiteSpace(x));
+                return (!string.IsNullOrWhiteSpace(AppSettings.Settings.telegram_token) && chat) || AnyCamera(c => c.telegram_enabled);
             }
         }
 
@@ -47,7 +49,7 @@ namespace AITool
             get
             {
                 if (AppSettings.Settings == null) return true;
-                return !string.IsNullOrWhiteSpace(AppSettings.Settings.pushover_APIKey) || AnyCamera(c => c.Action_pushover_enabled);
+                return (!string.IsNullOrWhiteSpace(AppSettings.Settings.pushover_APIKey) && !string.IsNullOrWhiteSpace(AppSettings.Settings.pushover_UserKey)) || AnyCamera(c => c.Action_pushover_enabled);
             }
         }
 

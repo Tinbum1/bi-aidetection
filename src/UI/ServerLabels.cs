@@ -38,6 +38,42 @@ namespace AITool
         private static readonly string[] Plate = { "license plate", "plate" };
         private static readonly string[] Face = { "face" };
 
+        //Set when a server returns an object it wasn't known to find: the main window then adds it to the cameras' lists
+        public static volatile bool NewObjectsSeen = false;
+
+        /// <summary>
+        /// Called with every server's results: remembers objects a server with a known list returns that aren't on
+        /// that list (e.g. "amazon" from a delivery model the CodeProject.AI server runs behind ipcam-general), so
+        /// they're never hidden. Not for refinement servers (plate/face results aren't objects to alert on).
+        /// </summary>
+        public static void LearnFrom(ClsURLItem url, IEnumerable<ClsPrediction> preds, Camera cam)
+        {
+            try
+            {
+                if (url == null || preds == null || url.UseAsRefinementServer)
+                    return;
+                string[] known = LabelsFor(url);
+                if (known == null || known == Plate || known == Face)
+                    return;
+                List<string> labels = preds.Where(p => p != null && p.Label.IsNotEmpty())
+                                           .Select(p => p.Label.Trim())
+                                           .Where(l => !known.Any(k => k.Equals(l, StringComparison.OrdinalIgnoreCase)))
+                                           .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                if (labels.Count == 0)
+                    return;
+                List<string> added = url.RememberObjects(labels);
+                if (added.Count > 0)
+                {
+                    NewObjectsSeen = true;
+                    Log($"Info: '{url.CurSrv}' found {string.Join(", ", added.Select(a => $"'{a}'"))}, which AITool didn't know it could (probably a custom model on the server). It won't be hidden from the Relevant Objects lists.", url.CurSrv, cam);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log($"Debug: Remembering the objects a server found: {ex.Msg()}");
+            }
+        }
+
         //objects that are never hidden: "Everything", a new blank entry
         private static bool NeverHidden(string name) =>
             string.IsNullOrWhiteSpace(name) || name.EqualsIgnoreCase("everything") || name.EqualsIgnoreCase("new object");
@@ -100,6 +136,9 @@ namespace AITool
                     if (labels == null)
                         return null;
                     foreach (string l in labels)
+                        ret.Add(l);
+                    //plus what it's been told or seen to find (e.g. a custom model running on the server)
+                    foreach (string l in url.AllExtraObjects())
                         ret.Add(l);
                 }
             }

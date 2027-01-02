@@ -32,6 +32,13 @@ namespace AITool
         {
             InitializeComponent();
 
+            //"Add Defaults" was a fixed 80 pixels wide: at larger Windows text sizes its text wrapped (only "Add" showed)
+            //and it didn't line up with Reset. It now sizes itself to its text, on the same line and height as Reset.
+            this.btn_adddefaults.AutoSize = true;
+            this.btn_adddefaults.AutoSizeMode = AutoSizeMode.GrowOnly;
+            this.btn_adddefaults.Size = new Size(this.btn_adddefaults.Width, this.btnReset.Height);
+            this.btn_adddefaults.Location = new Point(this.btnReset.Right + 8, this.btnReset.Top);
+
             //"Reset Size Stats" next to Reset / Add Defaults: clears the recorded object sizes only
             this.btnResetSizeStats = new Button
             {
@@ -56,6 +63,29 @@ namespace AITool
             };
             this.btnResetSizeStatsAll.Click += this.btnResetSizeStatsAll_Click;
             this.Controls.Add(this.btnResetSizeStatsAll);
+
+            //keep the row in line if Add Defaults grows to fit its text
+            this.btn_adddefaults.SizeChanged += (o, a) => this.LineUpBottomButtons();
+            this.Shown += (o, a) => this.LineUpBottomButtons();
+        }
+
+        private void LineUpBottomButtons()
+        {
+            int top = this.btnReset.Top, h = this.btnReset.Height;
+            this.btn_adddefaults.Top = top;
+            this.btn_adddefaults.Left = this.btnReset.Right + 8;
+            if (this.btnResetSizeStats != null)
+            {
+                this.btnResetSizeStats.Top = top;
+                this.btnResetSizeStats.Height = h;
+                this.btnResetSizeStats.Left = this.btn_adddefaults.Right + 8;
+            }
+            if (this.btnResetSizeStatsAll != null)
+            {
+                this.btnResetSizeStatsAll.Top = top;
+                this.btnResetSizeStatsAll.Height = h;
+                this.btnResetSizeStatsAll.Left = this.btnResetSizeStats.Right + 8;
+            }
         }
 
         private void btnResetSizeStatsAll_Click(object sender, EventArgs e)
@@ -168,6 +198,7 @@ namespace AITool
         //found, so they're hidden from this list. They aren't deleted: their settings are kept, and they show again
         //if a server that can find them is added (or untick the button to see them all).
         private ToolStripButton btHideUnfindable = null;
+        private ToolStripButton btRemoveUnfindable = null;
 
         private void ApplyHideUnfindable()
         {
@@ -179,8 +210,8 @@ namespace AITool
                     {
                         CheckOnClick = true,
                         Checked = AppSettings.Settings.HideObjectsNoServerFinds,
-                        DisplayStyle = ToolStripItemDisplayStyle.Text,
-                        Alignment = ToolStripItemAlignment.Right
+                        DisplayStyle = ToolStripItemDisplayStyle.Text
+                        //left, straight after Down: at the right-hand end it was pushed off a narrow window
                     };
                     this.btHideUnfindable.CheckedChanged += (o, a) =>
                     {
@@ -189,6 +220,15 @@ namespace AITool
                         this.ApplyHideUnfindable();
                     };
                     this.toolStrip1.Items.Add(this.btHideUnfindable);
+
+                    //...and to get rid of them for good
+                    this.btRemoveUnfindable = new ToolStripButton
+                    {
+                        DisplayStyle = ToolStripItemDisplayStyle.Text,
+                        Text = "Remove..."
+                    };
+                    this.btRemoveUnfindable.Click += (o, a) => this.RemoveUnfindable();
+                    this.toolStrip1.Items.Add(this.btRemoveUnfindable);
                 }
 
                 Camera cam = this.TempObjectManager == null ? null : AppSettings.Settings.CameraList.FirstOrDefault(c => c != null && c.Name.EqualsIgnoreCase(this.TempObjectManager.CameraName));
@@ -201,18 +241,96 @@ namespace AITool
                 this.FOLV_RelevantObjects.ModelFilter = new ModelFilter(o => !ServerLabels.IsHidden(o as ClsRelevantObject, findable));
 
                 this.btHideUnfindable.Visible = findable != null && hidden > 0;
+                this.btRemoveUnfindable.Visible = this.btHideUnfindable.Visible;
+                this.btRemoveUnfindable.ToolTipText = $"Permanently remove the {hidden} objects no AI server here can find (this list, or every camera's lists)";
                 this.btHideUnfindable.Text = AppSettings.Settings.HideObjectsNoServerFinds
-                    ? $"{hidden} hidden: no AI server finds them"
-                    : $"Hide the {hidden} no AI server finds";
+                    ? $"{hidden} hidden"
+                    : $"Hide {hidden}";   //short, so it fits a narrow window; the tooltip explains
                 this.btHideUnfindable.ToolTipText = findable == null
                     ? ""
-                    : "Objects none of this camera's AI servers can find (e.g. TV or Bench with ipcam-general).\r\n" +
+                    : (AppSettings.Settings.HideObjectsNoServerFinds ? $"{hidden} objects are hidden: " : $"Click to hide the {hidden} objects ") +
+                      "none of this camera's AI servers can find (e.g. TV or Bench with ipcam-general). Click to show or hide them.\r\n" +
                       "Hidden ones are kept with their settings, and show again if you add a server that can find them.\r\n" +
                       "The servers here can find: " + string.Join(", ", findable.OrderBy(l => l));
             }
             catch (Exception ex)
             {
                 AITOOL.Log($"Debug: Relevant Objects: hiding objects no server finds: {ex.Msg()}");
+            }
+        }
+
+        /// <summary>
+        /// Permanently removes the objects none of the camera's AI servers can find: from this list, or from every
+        /// list of every camera (each camera judged by its own servers). Unlike hiding, their settings are gone.
+        /// A list is never emptied (an empty list means "everything" and would be refilled with the defaults).
+        /// </summary>
+        private void RemoveUnfindable()
+        {
+            try
+            {
+                if (this.TempObjectManager == null)
+                    return;
+                Camera cam = AppSettings.Settings.CameraList.FirstOrDefault(c => c != null && c.Name.EqualsIgnoreCase(this.TempObjectManager.CameraName));
+                HashSet<string> findable = ServerLabels.FindableFor(cam);
+                if (findable == null)
+                    return;
+                List<string> names = this.TempObjectManager.ObjectList.Where(ro => ServerLabels.WouldHide(ro, findable))
+                                         .Select(ro => ro.Name.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(n => n).ToList();
+                if (names.Count == 0)
+                    return;
+
+                string shown = string.Join(", ", names.Take(40)) + (names.Count > 40 ? $" and {names.Count - 40} more" : "");
+                DialogResult answer = MessageBox.Show(this,
+                    $"Permanently remove the {names.Count} objects that none of {cam?.Name}'s AI servers can find?\r\n\r\n{shown}\r\n\r\n" +
+                    "Yes: from every list of every camera (Relevant Objects, Telegram, Pushover, MQTT, dynamic masking), going by each camera's own AI servers.\r\n" +
+                    $"No: from this list only ({this.ROMName}).\r\n" +
+                    "Cancel: don't remove anything.\r\n\r\n" +
+                    "Removed objects lose their settings (hidden ones keep them). Add Defaults puts the standard objects back.\r\n\r\n" +
+                    "If an AI server runs its own custom model (e.g. a delivery model finding Amazon, FedEx or UPS), type those objects into that server's \"Also finds\" box first (Settings > AI servers > Edit), or they'll be removed too.",
+                    "Remove objects no AI server can find", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button3);
+                if (answer == DialogResult.Cancel)
+                    return;
+
+                int Remove(ClsRelevantObjectManager rom, HashSet<string> canFind)
+                {
+                    if (rom?.ObjectList == null || canFind == null)
+                        return 0;
+                    List<ClsRelevantObject> keep = rom.ObjectList.Where(ro => !ServerLabels.WouldHide(ro, canFind)).ToList();
+                    int gone = rom.ObjectList.Count - keep.Count;
+                    if (gone == 0 || keep.Count == 0)
+                        return 0;   //never empty a list
+                    rom.ObjectList = keep;
+                    AITOOL.Log($"Removed {gone} object(s) no AI server can find from {rom.CameraName}'s {rom.TypeName} objects.");
+                    return gone;
+                }
+
+                int total = 0;
+                if (answer == DialogResult.No)
+                {
+                    total = Remove(this.TempObjectManager, findable);
+                }
+                else
+                {
+                    foreach (Camera c in AppSettings.Settings.CameraList.ToList())
+                    {
+                        HashSet<string> canFind = c == null ? null : ServerLabels.FindableFor(c);
+                        if (canFind == null)
+                            continue;   //a camera with a server whose objects aren't known: leave its lists alone
+                        foreach (ClsRelevantObjectManager rom in new[] { c.DefaultTriggeringObjects, c.TelegramTriggeringObjects, c.PushoverTriggeringObjects, c.MQTTTriggeringObjects, c.maskManager?.MaskTriggeringObjects })
+                            total += Remove(rom, canFind);
+                    }
+                }
+
+                this.ro = null;
+                Global_GUI.UpdateFOLV(FOLV_RelevantObjects, this.TempObjectManager.ObjectList, FullRefresh: true);
+                this.ApplyHideUnfindable();
+                this.SelectionChanged();
+                AppSettings.SaveAsync(true);
+                MessageBox.Show(this, total > 0 ? $"Removed {total} object entries. The Log lists which lists they came from." : "Nothing was removed.", "Remove objects", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                AITOOL.Log($"Error: Removing objects no AI server can find: {ex.Msg()}");
             }
         }
 

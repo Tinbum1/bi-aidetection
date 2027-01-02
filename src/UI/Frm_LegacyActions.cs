@@ -33,26 +33,34 @@ namespace AITool
         {
             try
             {
-                CheckBox Make(GroupBox gb, bool? same)
+                CheckBox Make(GroupBox gb, bool? same, LinkLabel link)
                 {
                     CheckBox cb = new CheckBox
                     {
                         AutoSize = true,
                         Text = "Same objects as the camera",
                         Checked = same != false,
-                        Location = new Point(540, 0),
                         Name = gb.Name + "_SameObjects"
                     };
                     new ToolTip().SetToolTip(cb, "Ticked: only alert for the camera's own Relevant Objects (the Relevant Objects button on the Cameras tab).\r\nUntick to choose different objects with Triggering Objects.");
                     gb.Controls.Add(cb);
                     cb.BringToFront();
                     cb.CheckedChanged += (s, e) => this.SameObjectsChanged((CheckBox)s);
+
+                    //The tick box and the "Triggering Objects" link go together, on the section's top line at the right:
+                    //[ ] Same objects as the camera   Triggering Objects
+                    link.AutoSize = true;
+                    link.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+                    cb.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+                    link.Location = new Point(gb.ClientSize.Width - link.PreferredWidth - 12, 1);
+                    cb.Location = new Point(link.Left - cb.PreferredSize.Width - 6, 0);
+                    link.BringToFront();
                     return cb;
                 }
 
-                this.cbTelegramSame = Make(this.groupBoxTelegram, this.cam?.TelegramSameObjects);
-                this.cbPushoverSame = Make(this.groupBoxPushover, this.cam?.PushoverSameObjects);
-                this.cbMQTTSame = Make(this.groupBoxMQTT, this.cam?.MQTTSameObjects);
+                this.cbTelegramSame = Make(this.groupBoxTelegram, this.cam?.TelegramSameObjects, this.lnkTelegramTriggeringObjects);
+                this.cbPushoverSame = Make(this.groupBoxPushover, this.cam?.PushoverSameObjects, this.LnkPushoverObjects);
+                this.cbMQTTSame = Make(this.groupBoxMQTT, this.cam?.MQTTSameObjects, this.linkLabel1);
                 //greys out the new tick boxes too when a service is turned off for this camera
                 Global_GUI.GroupboxEnableDisable(this.groupBoxTelegram, this.cb_telegram);
                 Global_GUI.GroupboxEnableDisable(this.groupBoxPushover, this.cb_Pushover_Enabled);
